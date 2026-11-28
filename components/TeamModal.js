@@ -1,38 +1,43 @@
 "use client";
 
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState, useMemo, useTransition, useRef } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useApp } from "@/context/AppContext";
+import { useUI }   from "@/context/UIContext";
+import { createMember, updateMember } from "@/actions/teamActions";
 import { memberSchema } from "@/lib/schemas";
+import { Pencil, UserPlus, X, CheckCircle, ChevronDown, Check, Search } from "lucide-react";
 
-const NEW_VALUE       = "__new__";
-const ROLE_OPTIONS    = ["employee", "admin"];
-const POSITION_OPTIONS= ["intern", "frontend", "backend", "fullStack"];
-const POSITION_LABELS = { intern: "Intern", frontend: "Frontend", backend: "Backend", fullStack: "Full Stack" };
+const NEW_VALUE        = "__new__";
+const ROLE_OPTIONS     = ["employee", "admin"];
+const POSITION_OPTIONS = ["intern", "frontend", "backend", "fullStack"];
+const POSITION_LABELS  = { intern: "Intern", frontend: "Frontend", backend: "Backend", fullStack: "Full Stack" };
+
+const inputCls = (err) =>
+  `w-full rounded-xl border ${err ? "border-danger" : "border-border"} bg-surface text-text-primary text-sm px-3 py-2.5 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all placeholder:text-text-muted`;
+
+const labelCls = "block text-xs font-semibold text-text-secondary mb-1.5";
 
 function FieldError({ error }) {
   if (!error) return null;
-  return <p className="text-danger" style={{ fontSize: "0.78rem", marginTop: "0.25rem", marginBottom: 0 }}>{error.message}</p>;
+  return <p className="text-xs text-danger mt-1">{error.message}</p>;
 }
 
 export default function TeamModal() {
-  const { teamModalOpen, editingMember, teamList, closeTeamModal, saveTeamMember } = useApp();
-
-  // nameChoice drives the name dropdown — not a form field itself
-  const [nameChoice,    setNameChoice]    = useState(NEW_VALUE);
-  const [projectInput,  setProjectInput]  = useState("");
-  const [projectChoice, setProjectChoice] = useState("");
-
   const {
-    register,
-    handleSubmit,
-    control,
-    watch,
-    setValue,
-    reset,
-    formState: { errors, isSubmitting, isDirty },
-  } = useForm({
+    teamModalOpen, editingMember, closeTeamModal,
+    teamListForModal = [], projectListForModal = [],
+    showToast,
+  } = useUI();
+
+  const [serverError, setServerError] = useState(null);
+  const [isPending, startTransition]  = useTransition();
+  const [nameChoice,   setNameChoice]   = useState(NEW_VALUE);
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [projSearch,   setProjSearch]   = useState("");
+  const dropdownRef = useRef(null);
+
+  const { register, handleSubmit, control, watch, setValue, reset, formState: { errors, isDirty } } = useForm({
     resolver: zodResolver(memberSchema),
     defaultValues: {
       name: "", workingEmail: "", personalEmail: "",
@@ -41,23 +46,24 @@ export default function TeamModal() {
     },
   });
 
-  const projects = watch("projects");
+  const selectedIds = watch("projects"); // string[]  of _id
 
   const existingNames = useMemo(
-    () => teamList.map((m) => m.name).filter((n) => n !== editingMember?.name).sort(),
-    [teamList, editingMember]
+    () => teamListForModal.map((m) => m.name).filter((n) => n !== editingMember?.name).sort(),
+    [teamListForModal, editingMember]
   );
 
-  const existingProjects = useMemo(() => {
-    const all = teamList.flatMap((m) => m.projects);
-    return Array.from(new Set(all)).sort();
-  }, [teamList]);
+  // projects from member are populated objects {_id, name, key}
+  const selectedInitialIds = useMemo(() => {
+    if (!editingMember) return [];
+    return (editingMember.projects || []).map((p) => (typeof p === "string" ? p : p._id?.toString()));
+  }, [editingMember]);
 
   useEffect(() => {
     if (!teamModalOpen) return;
     setNameChoice(NEW_VALUE);
-    setProjectInput("");
-    setProjectChoice("");
+    setDropdownOpen(false);
+    setProjSearch("");
     reset({
       name:            editingMember?.name            ?? "",
       workingEmail:    editingMember?.workingEmail    ?? "",
@@ -66,10 +72,20 @@ export default function TeamModal() {
       alternateNumber: editingMember?.alternateNumber ?? "",
       role:            editingMember?.role            ?? "employee",
       position:        editingMember?.position        ?? "intern",
-      projects:        editingMember ? [...editingMember.projects] : [],
+      projects:        selectedInitialIds,
       isActive:        editingMember?.isActive        ?? true,
     });
-  }, [teamModalOpen, editingMember, reset]);
+  }, [teamModalOpen, editingMember, selectedInitialIds, reset]);
+
+  // close dropdown on outside click
+  useEffect(() => {
+    if (!dropdownOpen) return;
+    function handler(e) {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) setDropdownOpen(false);
+    }
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, [dropdownOpen]);
 
   if (!teamModalOpen) return null;
 
@@ -78,206 +94,238 @@ export default function TeamModal() {
     setValue("name", value === NEW_VALUE ? "" : value, { shouldDirty: true });
   }
 
-  function addProject(value) {
-    const trimmed = value.trim();
-    if (!trimmed || projects.includes(trimmed)) return;
-    setValue("projects", [...projects, trimmed], { shouldDirty: true });
+  function toggleProject(id, onChange, current) {
+    const next = current.includes(id) ? current.filter((x) => x !== id) : [...current, id];
+    onChange(next);
   }
 
-  function removeProject(value) {
-    setValue("projects", projects.filter((p) => p !== value), { shouldDirty: true });
+  function removeProject(id, onChange, current) {
+    onChange(current.filter((x) => x !== id));
   }
 
-  function handleProjectPick(value) {
-    setProjectChoice(value);
-    if (value && value !== NEW_VALUE) { addProject(value); setProjectChoice(""); }
+  function onSubmit(data) {
+    setServerError(null);
+    startTransition(async () => {
+      const result = editingMember
+        ? await updateMember(editingMember._id, data)
+        : await createMember(data);
+      if (result.error) setServerError(result.error);
+      else { showToast?.(editingMember ? "Member updated." : "Member added."); closeTeamModal(); }
+    });
   }
 
-  function handleProjectKeyDown(e) {
-    if (e.key === "Enter" || e.key === ",") { e.preventDefault(); addProject(projectInput); setProjectInput(""); }
-  }
-
-  async function onSubmit(data) {
-    await saveTeamMember(data, editingMember?._id ?? null);
-  }
-
-  const availableProjects = existingProjects.filter((p) => !projects.includes(p));
+  const filteredProjects = projectListForModal.filter((p) =>
+    !projSearch || p.name.toLowerCase().includes(projSearch.toLowerCase())
+  );
 
   return (
     <>
-      <div className="modal fade show d-block" tabIndex="-1">
-        <div className="modal-dialog modal-dialog-centered modal-lg">
-          <div className="modal-content">
-            <form onSubmit={handleSubmit(onSubmit)}>
-              <div className="modal-header">
-                <h5 className="modal-title">
-                  <i className={`bi ${editingMember ? "bi-pencil-fill" : "bi-person-plus-fill"}`}></i>{" "}
-                  {editingMember ? "Edit Team Member" : "Add Team Member"}
-                </h5>
-                <button type="button" className="btn-close" onClick={closeTeamModal}></button>
-              </div>
+      <div className="fixed inset-0 bg-black/50 z-[1040]" onClick={closeTeamModal} />
 
-              <div className="modal-body">
-                <div className="row g-3">
+      <div className="fixed inset-0 z-[1050] flex items-center justify-center p-4">
+        <div className="bg-surface rounded-2xl shadow-lg w-full max-w-2xl border border-border max-h-[90vh] flex flex-col">
+          <form onSubmit={handleSubmit(onSubmit)} autoComplete="off" className="flex flex-col min-h-0">
 
-                  {/* Name */}
-                  <div className="col-12">
-                    <label className="form-label">Employee Name <span className="text-danger">*</span></label>
-                    <select
-                      className="form-select"
-                      value={nameChoice}
-                      onChange={(e) => handleNameChoice(e.target.value)}
-                    >
-                      <option value={NEW_VALUE}>+ Add New Employee</option>
-                      {existingNames.map((n) => <option key={n} value={n}>{n}</option>)}
-                    </select>
-                    {nameChoice === NEW_VALUE && (
-                      <input
-                        type="text"
-                        placeholder="e.g. Priya Sharma"
-                        className={`form-control mt-2 ${errors.name ? "is-invalid" : ""}`}
-                        {...register("name")}
-                      />
-                    )}
-                    <FieldError error={errors.name} />
-                  </div>
+            {/* Header */}
+            <div className="flex items-center justify-between px-6 py-4 border-b border-border shrink-0">
+              <h2 className="font-semibold text-text-primary flex items-center gap-2">
+                {editingMember ? <Pencil size={15} className="text-primary" /> : <UserPlus size={15} className="text-primary" />}
+                {editingMember ? "Edit Team Member" : "Add Team Member"}
+              </h2>
+              <button type="button" onClick={closeTeamModal} className="w-7 h-7 rounded-lg flex items-center justify-center text-text-muted hover:text-text-primary hover:bg-border transition-colors">
+                <X size={14} />
+              </button>
+            </div>
 
-                  {/* Active status — only relevant on edit */}
-                  {editingMember && (
-                    <div className="col-12 d-flex align-items-center gap-2">
-                      <input type="checkbox" className="form-check-input" id="isActive" {...register("isActive")} />
-                      <label className="form-check-label" htmlFor="isActive">Active member</label>
-                      <span className="text-muted-sm ms-1">(uncheck to mark as inactive)</span>
-                    </div>
+            {/* Body */}
+            <div className="overflow-y-auto px-6 py-5 flex-1">
+              {serverError && (
+                <div className="mb-4 px-4 py-3 rounded-xl bg-danger-light border border-danger/20 text-danger text-sm">{serverError}</div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+
+                {/* Name */}
+                <div className="sm:col-span-2">
+                  <label className={labelCls}>Employee Name <span className="text-danger">*</span></label>
+                  <select className={inputCls(false)} value={nameChoice} onChange={(e) => handleNameChoice(e.target.value)}>
+                    <option value={NEW_VALUE}>+ Add New Employee</option>
+                    {existingNames.map((n) => <option key={n} value={n}>{n}</option>)}
+                  </select>
+                  {nameChoice === NEW_VALUE && (
+                    <input
+                      type="text"
+                      placeholder="e.g. Priya Sharma"
+                      className={`mt-2 ${inputCls(errors.name)}`}
+                      {...register("name")}
+                    />
                   )}
+                  <FieldError error={errors.name} />
+                </div>
 
-                  {/* Role + Position */}
-                  <div className="col-sm-6">
-                    <label className="form-label">Role <span className="text-danger">*</span></label>
-                    <select className="form-select" {...register("role")}>
-                      {ROLE_OPTIONS.map((r) => (
-                        <option key={r} value={r}>{r.charAt(0).toUpperCase() + r.slice(1)}</option>
-                      ))}
-                    </select>
+                {/* Active toggle (edit only) */}
+                {editingMember && (
+                  <div className="sm:col-span-2 flex items-center gap-3">
+                    <input type="checkbox" id="isActive" className="w-4 h-4 rounded accent-primary cursor-pointer" {...register("isActive")} />
+                    <label htmlFor="isActive" className="text-sm text-text-primary cursor-pointer">Active member</label>
+                    <span className="text-xs text-text-muted">(uncheck to mark as inactive)</span>
                   </div>
+                )}
 
-                  <div className="col-sm-6">
-                    <label className="form-label">Position <span className="text-danger">*</span></label>
-                    <select className="form-select" {...register("position")}>
-                      {POSITION_OPTIONS.map((p) => (
-                        <option key={p} value={p}>{POSITION_LABELS[p]}</option>
-                      ))}
-                    </select>
-                  </div>
+                <div>
+                  <label className={labelCls}>Role <span className="text-danger">*</span></label>
+                  <select className={inputCls(false)} {...register("role")}>
+                    {ROLE_OPTIONS.map((r) => <option key={r} value={r}>{r.charAt(0).toUpperCase() + r.slice(1)}</option>)}
+                  </select>
+                </div>
 
-                  {/* Working Email */}
-                  <div className="col-sm-6">
-                    <label className="form-label">Working Email</label>
-                    <input
-                      type="email" placeholder="e.g. priya@uttirna.in"
-                      className={`form-control ${errors.workingEmail ? "is-invalid" : ""}`}
-                      {...register("workingEmail")}
-                    />
-                    <FieldError error={errors.workingEmail} />
-                  </div>
+                <div>
+                  <label className={labelCls}>Position <span className="text-danger">*</span></label>
+                  <select className={inputCls(false)} {...register("position")}>
+                    {POSITION_OPTIONS.map((p) => <option key={p} value={p}>{POSITION_LABELS[p]}</option>)}
+                  </select>
+                </div>
 
-                  {/* Personal Email */}
-                  <div className="col-sm-6">
-                    <label className="form-label">Personal Email</label>
-                    <input
-                      type="email" placeholder="e.g. priya@gmail.com"
-                      className={`form-control ${errors.personalEmail ? "is-invalid" : ""}`}
-                      {...register("personalEmail")}
-                    />
-                    <FieldError error={errors.personalEmail} />
-                  </div>
+                <div>
+                  <label className={labelCls}>Working Email</label>
+                  <input type="email" placeholder="priya@uttirna.in" className={inputCls(errors.workingEmail)} {...register("workingEmail")} />
+                  <FieldError error={errors.workingEmail} />
+                </div>
 
-                  {/* Contact + Alternate */}
-                  <div className="col-sm-6">
-                    <label className="form-label">Contact Number</label>
-                    <input
-                      type="tel" placeholder="e.g. +91 98765 43210"
-                      className={`form-control ${errors.contactNumber ? "is-invalid" : ""}`}
-                      {...register("contactNumber")}
-                    />
-                    <FieldError error={errors.contactNumber} />
-                  </div>
+                <div>
+                  <label className={labelCls}>Personal Email</label>
+                  <input type="email" placeholder="priya@gmail.com" className={inputCls(errors.personalEmail)} {...register("personalEmail")} />
+                  <FieldError error={errors.personalEmail} />
+                </div>
 
-                  <div className="col-sm-6">
-                    <label className="form-label">Alternate Number</label>
-                    <input
-                      type="tel" placeholder="e.g. +91 98765 43210"
-                      className={`form-control ${errors.alternateNumber ? "is-invalid" : ""}`}
-                      {...register("alternateNumber")}
-                    />
-                    <FieldError error={errors.alternateNumber} />
-                  </div>
+                <div>
+                  <label className={labelCls}>Contact Number</label>
+                  <input type="tel" placeholder="+91 98765 43210" className={inputCls(errors.contactNumber)} {...register("contactNumber")} />
+                  <FieldError error={errors.contactNumber} />
+                </div>
 
-                  {/* Projects — custom tag input, managed via Controller */}
-                  <div className="col-12">
-                    <label className="form-label">Assigned Projects</label>
-                    <Controller
-                      name="projects"
-                      control={control}
-                      render={() => (
-                        <>
-                          <select
-                            className="form-select"
-                            value={projectChoice}
-                            onChange={(e) => handleProjectPick(e.target.value)}
+                <div>
+                  <label className={labelCls}>Alternate Number</label>
+                  <input type="tel" placeholder="+91 98765 43210" className={inputCls(errors.alternateNumber)} {...register("alternateNumber")} />
+                  <FieldError error={errors.alternateNumber} />
+                </div>
+
+                {/* Projects multi-select */}
+                <div className="sm:col-span-2">
+                  <label className={labelCls}>Assigned Projects</label>
+                  <Controller
+                    name="projects"
+                    control={control}
+                    render={({ field: { value, onChange } }) => (
+                      <div className="space-y-2">
+
+                        {/* Trigger button */}
+                        <div className="relative" ref={dropdownRef}>
+                          <button
+                            type="button"
+                            onClick={() => { setDropdownOpen((o) => !o); setProjSearch(""); }}
+                            className="w-full flex items-center justify-between gap-2 rounded-xl border border-border bg-surface text-text-primary text-sm px-3 py-2.5 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all"
                           >
-                            <option value="">Select existing project…</option>
-                            {availableProjects.map((p) => <option key={p} value={p}>{p}</option>)}
-                          </select>
+                            <span className="text-text-muted">
+                              {value.length === 0
+                                ? "Select projects…"
+                                : `${value.length} project${value.length !== 1 ? "s" : ""} selected`}
+                            </span>
+                            <ChevronDown size={14} className={`text-text-muted transition-transform ${dropdownOpen ? "rotate-180" : ""}`} />
+                          </button>
 
-                          <div className="input-group mt-2">
-                            <input
-                              type="text" className="form-control"
-                              placeholder="Or type a new project name and press Enter"
-                              value={projectInput}
-                              onChange={(e) => setProjectInput(e.target.value)}
-                              onKeyDown={handleProjectKeyDown}
-                            />
-                            <button type="button" className="btn btn-outline-modern"
-                              onClick={() => { addProject(projectInput); setProjectInput(""); }}>
-                              Add
-                            </button>
-                          </div>
+                          {/* Dropdown panel */}
+                          {dropdownOpen && (
+                            <div className="absolute z-50 mt-1 w-full bg-surface border border-border rounded-xl shadow-lg overflow-hidden">
+                              {/* Search */}
+                              <div className="flex items-center gap-2 px-3 py-2 border-b border-border">
+                                <Search size={13} className="text-text-muted shrink-0" />
+                                <input
+                                  autoFocus
+                                  type="text"
+                                  placeholder="Search projects…"
+                                  value={projSearch}
+                                  onChange={(e) => setProjSearch(e.target.value)}
+                                  className="flex-1 text-sm bg-transparent outline-none text-text-primary placeholder:text-text-muted"
+                                />
+                              </div>
 
-                          <div className="tmc-projects mt-2">
-                            {projects.map((p) => (
-                              <span key={p} className="tag-removable">
-                                {p}
-                                <button type="button" aria-label={`Remove ${p}`} onClick={() => removeProject(p)}>
-                                  <i className="bi bi-x"></i>
+                              {/* List */}
+                              <ul className="max-h-48 overflow-y-auto py-1">
+                                {filteredProjects.length === 0 && (
+                                  <li className="px-3 py-3 text-xs text-text-muted text-center">
+                                    {projectListForModal.length === 0 ? "No projects created yet." : "No matches."}
+                                  </li>
+                                )}
+                                {filteredProjects.map((proj) => {
+                                  const checked = value.includes(proj._id);
+                                  return (
+                                    <li key={proj._id}>
+                                      <button
+                                        type="button"
+                                        onClick={() => toggleProject(proj._id, onChange, value)}
+                                        className="w-full flex items-center gap-2.5 px-3 py-2 text-sm hover:bg-primary-light transition-colors text-left"
+                                      >
+                                        <span className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 transition-colors ${checked ? "bg-primary border-primary" : "border-border bg-surface"}`}>
+                                          {checked && <Check size={10} className="text-white" />}
+                                        </span>
+                                        <span className="text-text-primary flex-1">{proj.name}</span>
+                                        {proj.key && (
+                                          <span className="text-[0.65rem] font-mono text-text-muted px-1.5 py-0.5 rounded border border-border">{proj.key}</span>
+                                        )}
+                                      </button>
+                                    </li>
+                                  );
+                                })}
+                              </ul>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Selected tags */}
+                        <div className="flex flex-wrap gap-1.5 min-h-[2rem]">
+                          {value.map((id) => {
+                            const proj = projectListForModal.find((p) => p._id === id);
+                            if (!proj) return null;
+                            return (
+                              <span key={id} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-primary-light text-primary border border-primary/20">
+                                {proj.name}
+                                <button type="button" onClick={() => removeProject(id, onChange, value)} className="hover:text-danger transition-colors">
+                                  <X size={12} />
                                 </button>
                               </span>
-                            ))}
-                            {!projects.length && <span className="text-muted-sm">No projects added yet.</span>}
-                          </div>
-                        </>
-                      )}
-                    />
-                  </div>
+                            );
+                          })}
+                          {value.length === 0 && <span className="text-xs text-text-muted self-center">No projects assigned.</span>}
+                        </div>
 
+                      </div>
+                    )}
+                  />
                 </div>
-              </div>
 
-              <div className="modal-footer">
-                <button type="button" className="btn btn-outline-modern" onClick={closeTeamModal}>Cancel</button>
-                <button
-                  type="submit" className="btn btn-primary-modern"
-                  disabled={isSubmitting || (editingMember && !isDirty)}
-                >
-                  <i className="bi bi-check2-circle"></i>{" "}
-                  {isSubmitting ? "Saving..." : "Save Member"}
-                </button>
               </div>
-            </form>
-          </div>
+            </div>
+
+            {/* Footer */}
+            <div className="flex items-center justify-end gap-2 px-6 py-4 border-t border-border shrink-0">
+              <button type="button" onClick={closeTeamModal} className="px-4 py-2 rounded-xl border border-border bg-surface text-text-secondary text-sm font-semibold hover:bg-border transition-colors">
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={isPending || (!!editingMember && !isDirty)}
+                className="flex items-center gap-2 px-5 py-2 rounded-xl bg-gradient-to-r from-primary to-primary-dark text-white text-sm font-semibold shadow-[0_4px_12px_rgba(79,70,229,.3)] hover:-translate-y-px hover:shadow-[0_8px_18px_rgba(79,70,229,.4)] disabled:opacity-60 disabled:cursor-not-allowed transition-all"
+              >
+                {isPending && <span className="w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin" />}
+                {!isPending && <CheckCircle size={15} />}
+                {isPending ? "Saving…" : "Save Member"}
+              </button>
+            </div>
+
+          </form>
         </div>
       </div>
-      <div className="modal-backdrop fade show"></div>
     </>
   );
 }

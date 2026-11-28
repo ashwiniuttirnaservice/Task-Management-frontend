@@ -1,34 +1,41 @@
 "use client";
 
-import { useApp } from "@/context/AppContext";
+import { useUI } from "@/context/UIContext";
+import { CheckCircle2, XCircle, Info, X } from "lucide-react";
 
-const ICONS = {
-  success: "bi-check-circle-fill text-success",
-  danger: "bi-x-circle-fill text-danger",
-  info: "bi-info-circle-fill text-primary"
+const TYPE_STYLES = {
+  success: { bar: "bg-teal",   Icon: CheckCircle2, iconCls: "text-teal"   },
+  danger:  { bar: "bg-danger", Icon: XCircle,      iconCls: "text-danger" },
+  info:    { bar: "bg-blue",   Icon: Info,          iconCls: "text-blue"  },
 };
 
 export default function ToastStack() {
-  const { toasts, dismissToast } = useApp();
+  const { toasts, dismissToast } = useUI();
 
   return (
-    <div className="toast-container position-fixed bottom-0 end-0 p-3">
-      {toasts.map((t) => (
-        <div key={t.id} className="toast show align-items-center border-0" role="alert">
-          <div className="d-flex">
-            <div className="toast-body">
-              <i className={`bi ${ICONS[t.type] || ICONS.success} me-2`}></i>
-              {t.message}
-            </div>
+    <div className="fixed bottom-5 right-5 z-[9999] flex flex-col gap-2 w-80">
+      {toasts.map((t) => {
+        const style = TYPE_STYLES[t.type] ?? TYPE_STYLES.success;
+        const Icon = style.Icon;
+        return (
+          <div
+            key={t.id}
+            className="relative bg-surface rounded-xl shadow-lg border border-border flex items-start gap-3 px-4 py-3 overflow-hidden"
+            role="alert"
+          >
+            <span className={`absolute left-0 top-0 bottom-0 w-1 ${style.bar} rounded-l-xl`} />
+            <Icon size={18} className={`${style.iconCls} mt-0.5 shrink-0`} />
+            <span className="text-sm text-text-primary flex-1 leading-snug">{t.message}</span>
             <button
-              type="button"
-              className="btn-close me-2 m-auto"
               onClick={() => dismissToast(t.id)}
-              aria-label="Close"
-            ></button>
+              className="text-text-muted hover:text-text-primary transition-colors shrink-0"
+              aria-label="Dismiss"
+            >
+              <X size={18} />
+            </button>
           </div>
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 }

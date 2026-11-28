@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useApp } from "@/context/AppContext";
+import { useUI }   from "@/context/UIContext";
+import { createTask, updateTask } from "@/actions/taskActions";
 import { todayISO } from "@/lib/helpers";
 import { taskSchema } from "@/lib/schemas";
+import { Pencil, ClipboardPlus, X, CheckCircle } from "lucide-react";
 
 const DEFAULTS = {
   employeeName: "",
@@ -20,27 +22,28 @@ const DEFAULTS = {
   endTime:      "",
 };
 
+const inputCls = (err) =>
+  `w-full rounded-xl border ${err ? "border-danger" : "border-border"} bg-surface text-text-primary text-sm px-3 py-2.5 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all placeholder:text-text-muted`;
+
+const labelCls = "block text-xs font-semibold text-text-secondary mb-1.5";
+
 function FieldError({ error }) {
   if (!error) return null;
-  return <p className="text-danger" style={{ fontSize: "0.78rem", marginTop: "0.25rem", marginBottom: 0 }}>{error.message}</p>;
+  return <p className="text-xs text-danger mt-1">{error.message}</p>;
 }
 
 export default function TaskModal() {
-  const { team, taskModalOpen, editingTask, closeTaskModal, saveTask } = useApp();
+  const { taskModalOpen, editingTask, closeTaskModal, teamForModal = {}, showToast } = useUI();
+  const [serverError, setServerError] = useState(null);
+  const [isPending, startTransition]  = useTransition();
 
-  const {
-    register,
-    handleSubmit,
-    watch,
-    reset,
-    formState: { errors, isSubmitting, isDirty },
-  } = useForm({
+  const { register, handleSubmit, watch, reset, formState: { errors, isDirty } } = useForm({
     resolver: zodResolver(taskSchema),
     defaultValues: DEFAULTS,
   });
 
   const selectedEmployee = watch("employeeName");
-  const projectOptions   = team[selectedEmployee] || [];
+  const projectOptions   = teamForModal[selectedEmployee] || [];
 
   useEffect(() => {
     if (!taskModalOpen) return;
@@ -64,146 +67,139 @@ export default function TaskModal() {
 
   if (!taskModalOpen) return null;
 
-  async function onSubmit(data) {
-    await saveTask(data, editingTask?._id ?? null);
+  function onSubmit(data) {
+    setServerError(null);
+    startTransition(async () => {
+      const result = editingTask
+        ? await updateTask(editingTask._id, data)
+        : await createTask(data);
+      if (result.error) setServerError(result.error);
+      else { showToast?.(editingTask ? "Task updated." : "Task created."); closeTaskModal(); }
+    });
   }
 
   return (
     <>
-      <div className="modal fade show d-block" tabIndex="-1">
-        <div className="modal-dialog modal-dialog-centered modal-lg">
-          <div className="modal-content">
-            <form onSubmit={handleSubmit(onSubmit)}>
-              <div className="modal-header">
-                <h5 className="modal-title">
-                  <i className={`bi ${editingTask ? "bi-pencil-fill" : "bi-clipboard-plus-fill"}`}></i>{" "}
-                  {editingTask ? "Edit Task" : "Add New Task"}
-                </h5>
-                <button type="button" className="btn-close" onClick={closeTaskModal}></button>
-              </div>
+      <div className="fixed inset-0 bg-black/50 z-[1040]" onClick={closeTaskModal} />
 
-              <div className="modal-body">
-                <div className="row g-3">
+      <div className="fixed inset-0 z-[1050] flex items-center justify-center p-4">
+        <div className="bg-surface rounded-2xl shadow-lg w-full max-w-2xl border border-border max-h-[90vh] flex flex-col">
+          <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col min-h-0">
 
-                  <div className="col-md-6">
-                    <label className="form-label">Employee Name <span className="text-danger">*</span></label>
-                    <select className={`form-select ${errors.employeeName ? "is-invalid" : ""}`} {...register("employeeName")}>
-                      <option value="">Select employee</option>
-                      {Object.keys(team).map((name) => (
-                        <option key={name} value={name}>{name}</option>
-                      ))}
-                    </select>
-                    <FieldError error={errors.employeeName} />
-                  </div>
+            {/* Header */}
+            <div className="flex items-center justify-between px-6 py-4 border-b border-border shrink-0">
+              <h2 className="font-semibold text-text-primary flex items-center gap-2">
+                {editingTask ? <Pencil size={15} className="text-primary" /> : <ClipboardPlus size={15} className="text-primary" />}
+                {editingTask ? "Edit Task" : "Add New Task"}
+              </h2>
+              <button type="button" onClick={closeTaskModal} className="w-7 h-7 rounded-lg flex items-center justify-center text-text-muted hover:text-text-primary hover:bg-border transition-colors">
+                <X size={14} />
+              </button>
+            </div>
 
-                  <div className="col-md-6">
-                    <label className="form-label">Project</label>
-                    <select className="form-select" {...register("projectName")}>
-                      <option value="">Select project (optional)</option>
-                      {projectOptions.map((p) => (
-                        <option key={p} value={p}>{p}</option>
-                      ))}
-                    </select>
-                  </div>
+            {/* Body */}
+            <div className="overflow-y-auto px-6 py-5 flex-1">
+              {serverError && (
+                <div className="mb-4 px-4 py-3 rounded-xl bg-danger-light border border-danger/20 text-danger text-sm">{serverError}</div>
+              )}
 
-                  <div className="col-12">
-                    <label className="form-label">Task Title <span className="text-danger">*</span></label>
-                    <input
-                      type="text" placeholder="e.g. Update village survey form"
-                      className={`form-control ${errors.title ? "is-invalid" : ""}`}
-                      {...register("title")}
-                    />
-                    <FieldError error={errors.title} />
-                  </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
 
-                  <div className="col-12">
-                    <label className="form-label">Task Description <span className="text-danger">*</span></label>
-                    <textarea
-                      rows="3" placeholder="Describe the task in detail..."
-                      className={`form-control ${errors.description ? "is-invalid" : ""}`}
-                      {...register("description")}
-                    />
-                    <FieldError error={errors.description} />
-                  </div>
-
-                  <div className="col-md-4">
-                    <label className="form-label">Priority</label>
-                    <select className="form-select" {...register("priority")}>
-                      <option value="High">High</option>
-                      <option value="Medium">Medium</option>
-                      <option value="Low">Low</option>
-                    </select>
-                  </div>
-
-                  <div className="col-md-4">
-                    <label className="form-label">Status</label>
-                    <select className="form-select" {...register("status")}>
-                      <option value="Pending">Pending</option>
-                      <option value="In Progress">In Progress</option>
-                      <option value="Completed">Completed</option>
-                    </select>
-                  </div>
-
-                  <div className="col-md-4"></div>
-
-                  <div className="col-md-6">
-                    <label className="form-label">Start Date <span className="text-danger">*</span></label>
-                    <input
-                      type="date"
-                      className={`form-control ${errors.startDate ? "is-invalid" : ""}`}
-                      {...register("startDate")}
-                    />
-                    <FieldError error={errors.startDate} />
-                  </div>
-
-                  <div className="col-md-6">
-                    <label className="form-label">Deadline <span className="text-danger">*</span></label>
-                    <input
-                      type="date"
-                      className={`form-control ${errors.deadline ? "is-invalid" : ""}`}
-                      {...register("deadline")}
-                    />
-                    <FieldError error={errors.deadline} />
-                  </div>
-
-                  <div className="col-md-6">
-                    <label className="form-label">Start Time <span className="text-danger">*</span></label>
-                    <input
-                      type="time"
-                      className={`form-control ${errors.startTime ? "is-invalid" : ""}`}
-                      {...register("startTime")}
-                    />
-                    <FieldError error={errors.startTime} />
-                  </div>
-
-                  <div className="col-md-6">
-                    <label className="form-label">End Time <span className="text-danger">*</span></label>
-                    <input
-                      type="time"
-                      className={`form-control ${errors.endTime ? "is-invalid" : ""}`}
-                      {...register("endTime")}
-                    />
-                    <FieldError error={errors.endTime} />
-                  </div>
-
+                <div>
+                  <label className={labelCls}>Employee Name <span className="text-danger">*</span></label>
+                  <select className={inputCls(errors.employeeName)} {...register("employeeName")}>
+                    <option value="">Select employee</option>
+                    {Object.keys(teamForModal).map((name) => (
+                      <option key={name} value={name}>{name}</option>
+                    ))}
+                  </select>
+                  <FieldError error={errors.employeeName} />
                 </div>
-              </div>
 
-              <div className="modal-footer">
-                <button type="button" className="btn btn-outline-modern" onClick={closeTaskModal}>Cancel</button>
-                <button
-                  type="submit" className="btn btn-primary-modern"
-                  disabled={isSubmitting || (editingTask && !isDirty)}
-                >
-                  <i className="bi bi-check2-circle"></i>{" "}
-                  {isSubmitting ? "Saving..." : "Save Task"}
-                </button>
+                <div>
+                  <label className={labelCls}>Project</label>
+                  <select className={inputCls(false)} {...register("projectName")}>
+                    <option value="">Select project (optional)</option>
+                    {projectOptions.map((p) => <option key={p} value={p}>{p}</option>)}
+                  </select>
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label className={labelCls}>Task Title <span className="text-danger">*</span></label>
+                  <input type="text" placeholder="e.g. Update village survey form" className={inputCls(errors.title)} {...register("title")} />
+                  <FieldError error={errors.title} />
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label className={labelCls}>Task Description <span className="text-danger">*</span></label>
+                  <textarea rows={3} placeholder="Describe the task in detail..." className={inputCls(errors.description)} {...register("description")} />
+                  <FieldError error={errors.description} />
+                </div>
+
+                <div>
+                  <label className={labelCls}>Priority</label>
+                  <select className={inputCls(false)} {...register("priority")}>
+                    <option value="High">High</option>
+                    <option value="Medium">Medium</option>
+                    <option value="Low">Low</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className={labelCls}>Status</label>
+                  <select className={inputCls(false)} {...register("status")}>
+                    <option value="Pending">Pending</option>
+                    <option value="In Progress">In Progress</option>
+                    <option value="Completed">Completed</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className={labelCls}>Start Date <span className="text-danger">*</span></label>
+                  <input type="date" className={inputCls(errors.startDate)} {...register("startDate")} />
+                  <FieldError error={errors.startDate} />
+                </div>
+
+                <div>
+                  <label className={labelCls}>Deadline <span className="text-danger">*</span></label>
+                  <input type="date" className={inputCls(errors.deadline)} {...register("deadline")} />
+                  <FieldError error={errors.deadline} />
+                </div>
+
+                <div>
+                  <label className={labelCls}>Start Time <span className="text-danger">*</span></label>
+                  <input type="time" className={inputCls(errors.startTime)} {...register("startTime")} />
+                  <FieldError error={errors.startTime} />
+                </div>
+
+                <div>
+                  <label className={labelCls}>End Time <span className="text-danger">*</span></label>
+                  <input type="time" className={inputCls(errors.endTime)} {...register("endTime")} />
+                  <FieldError error={errors.endTime} />
+                </div>
+
               </div>
-            </form>
-          </div>
+            </div>
+
+            {/* Footer */}
+            <div className="flex items-center justify-end gap-2 px-6 py-4 border-t border-border shrink-0">
+              <button type="button" onClick={closeTaskModal} className="px-4 py-2 rounded-xl border border-border bg-surface text-text-secondary text-sm font-semibold hover:bg-border transition-colors">
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={isPending || (!!editingTask && !isDirty)}
+                className="flex items-center gap-2 px-5 py-2 rounded-xl bg-gradient-to-r from-primary to-primary-dark text-white text-sm font-semibold shadow-[0_4px_12px_rgba(79,70,229,.3)] hover:-translate-y-px hover:shadow-[0_8px_18px_rgba(79,70,229,.4)] disabled:opacity-60 disabled:cursor-not-allowed transition-all"
+              >
+                {isPending && <span className="w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin" />}
+                {!isPending && <CheckCircle size={15} />}
+                {isPending ? "Saving…" : "Save Task"}
+              </button>
+            </div>
+
+          </form>
         </div>
       </div>
-      <div className="modal-backdrop fade show"></div>
     </>
   );
 }

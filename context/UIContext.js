@@ -14,7 +14,8 @@ export function UIProvider({ children }) {
   }, []);
 
   useEffect(() => {
-    document.body.classList.toggle("dark-mode", theme === "dark");
+    document.documentElement.classList.toggle("dark", theme === "dark");
+    document.body.classList.toggle("dark-mode", theme === "dark"); // keep for globals.css CSS vars
     localStorage.setItem("taskpilot_theme", theme);
   }, [theme]);
 
@@ -43,7 +44,7 @@ export function UIProvider({ children }) {
   const closeTaskModal = useCallback(() => { setTaskModalOpen(false); setEditingTask(null); }, []);
 
   // ---- Status modal ----
-  const [statusModalTaskId, setStatusModalTaskId] = useState(null);
+  const [statusModalTask, setStatusModalTask] = useState(null);
 
   // ---- Team modal ----
   const [teamModalOpen,  setTeamModalOpen]  = useState(false);
@@ -53,13 +54,33 @@ export function UIProvider({ children }) {
   const openEditMemberModal = useCallback((member) => { setEditingMember(member); setTeamModalOpen(true); }, []);
   const closeTeamModal = useCallback(() => { setTeamModalOpen(false); setEditingMember(null); }, []);
 
+  // ---- Project modal ----
+  const [projectModalOpen, setProjectModalOpen] = useState(false);
+  const [editingProject,   setEditingProject]   = useState(null);
+
+  const openAddProjectModal  = useCallback(() => { setEditingProject(null); setProjectModalOpen(true); }, []);
+  const openEditProjectModal = useCallback((p) => { setEditingProject(p); setProjectModalOpen(true); }, []);
+  const closeProjectModal = useCallback(() => { setProjectModalOpen(false); setEditingProject(null); }, []);
+
+  // ---- Team data snapshot for modals (set by sections on mount) ----
+  const [teamForModal,        setTeamForModal]        = useState({});
+  const [teamListForModal,    setTeamListForModal]    = useState([]);
+  const [projectListForModal, setProjectListForModal] = useState([]);
+
+  // ---- Search (Topbar) ----
+  const [search, setSearch] = useState("");
+
   const value = {
     theme, setTheme,
     sidebarOpen, setSidebarOpen,
     toasts, showToast, dismissToast,
+    search, setSearch,
     taskModalOpen, editingTask, openAddModal, openEditModal, closeTaskModal,
-    statusModalTaskId, setStatusModalTaskId,
+    statusModalTask, setStatusModalTask,
     teamModalOpen, editingMember, openAddMemberModal, openEditMemberModal, closeTeamModal,
+    projectModalOpen, editingProject, openAddProjectModal, openEditProjectModal, closeProjectModal,
+    teamForModal, setTeamForModal, teamListForModal, setTeamListForModal,
+    projectListForModal, setProjectListForModal,
   };
 
   return <UIContext.Provider value={value}>{children}</UIContext.Provider>;

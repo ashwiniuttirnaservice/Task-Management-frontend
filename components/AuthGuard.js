@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
+import { Loader2 } from "lucide-react";
 
 export default function AuthGuard({ children }) {
   const { isAuthenticated, authLoading } = useAuth();
@@ -16,10 +17,10 @@ export default function AuthGuard({ children }) {
 
   if (authLoading) {
     return (
-      <div className="d-flex align-items-center justify-content-center" style={{ minHeight: "100vh" }}>
+      <div className="min-h-screen flex items-center justify-center bg-bg">
         <div className="text-center">
-          <i className="bi bi-arrow-repeat" style={{ fontSize: "2rem", color: "var(--accent)" }}></i>
-          <p className="text-muted-sm mt-2">Loading…</p>
+          <Loader2 size={36} className="text-primary animate-spin inline-block" />
+          <p className="text-sm text-text-muted mt-2">Loading…</p>
         </div>
       </div>
     );
