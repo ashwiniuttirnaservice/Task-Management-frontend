@@ -8,10 +8,12 @@ import TeamModal    from "@/components/TeamModal";
 import StatusModal  from "@/components/StatusModal";
 import ProjectModal from "@/components/ProjectModal";
 import ToastStack   from "@/components/ToastStack";
+import { useAuth }  from "@/context/AuthContext";
 
-export default function ClientShell({ children }) {
+function ShellInner({ children }) {
+  const { isAdmin } = useAuth();
   return (
-    <AuthGuard>
+    <>
       <Sidebar />
       <div className="ml-[260px] min-h-screen flex flex-col max-lg:ml-0">
         <Topbar />
@@ -22,11 +24,19 @@ export default function ClientShell({ children }) {
           &copy; 2026 TaskPilot — Internal Team Management System
         </footer>
       </div>
-      <TaskModal />
-      <TeamModal />
       <StatusModal />
-      <ProjectModal />
+      {isAdmin && <TaskModal />}
+      {isAdmin && <TeamModal />}
+      {isAdmin && <ProjectModal />}
       <ToastStack />
+    </>
+  );
+}
+
+export default function ClientShell({ children }) {
+  return (
+    <AuthGuard>
+      <ShellInner>{children}</ShellInner>
     </AuthGuard>
   );
 }

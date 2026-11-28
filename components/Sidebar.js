@@ -6,14 +6,19 @@ import { useTransition } from "react";
 import { useUI }   from "@/context/UIContext";
 import { useAuth } from "@/context/AuthContext";
 import { clearAllTasks } from "@/actions/taskActions";
-import { Kanban, LayoutDashboard, ListChecks, BarChart2, Users, FolderOpen, Trash2 } from "lucide-react";
+import { Kanban, LayoutDashboard, ListChecks, BarChart2, Users, FolderOpen, Trash2, User } from "lucide-react";
 
-const NAV_ITEMS = [
+const ADMIN_NAV = [
   { href: "/dashboard", label: "Dashboard",       Icon: LayoutDashboard },
   { href: "/tasks",     label: "Task Management", Icon: ListChecks       },
   { href: "/reports",   label: "Reports",         Icon: BarChart2        },
   { href: "/members",   label: "Team Members",    Icon: Users            },
   { href: "/projects",  label: "Projects",        Icon: FolderOpen       },
+];
+
+const EMPLOYEE_NAV = [
+  { href: "/my-tasks", label: "My Tasks",   Icon: ListChecks },
+  { href: "/profile",  label: "My Profile", Icon: User       },
 ];
 
 export default function Sidebar() {
@@ -59,7 +64,7 @@ export default function Sidebar() {
             Workspace
           </span>
 
-          {NAV_ITEMS.map((item) => {
+          {(isAdmin ? ADMIN_NAV : EMPLOYEE_NAV).map((item) => {
             const active = pathname.startsWith(item.href);
             return (
               <Link
@@ -87,14 +92,14 @@ export default function Sidebar() {
               <span className="text-[0.68rem] uppercase tracking-widest text-slate-500 font-semibold mx-2 mt-5 mb-1">
                 System
               </span>
-              <a
-                href="#"
+              <button
+                type="button"
                 onClick={handleClearData}
-                className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-400 hover:bg-white/[.06] hover:text-white transition-all duration-200"
+                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-400 hover:bg-white/[.06] hover:text-white transition-all duration-200"
               >
                 <Trash2 size={16} className="shrink-0" />
                 <span>Clear All Data</span>
-              </a>
+              </button>
             </>
           )}
         </nav>

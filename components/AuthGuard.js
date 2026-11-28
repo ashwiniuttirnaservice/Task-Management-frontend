@@ -1,19 +1,24 @@
 "use client";
 
 import { useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { Loader2 } from "lucide-react";
 
+const ADMIN_ONLY_PATHS = ["/dashboard", "/members", "/projects", "/reports", "/tasks"];
+
 export default function AuthGuard({ children }) {
-  const { isAuthenticated, authLoading } = useAuth();
-  const router = useRouter();
+  const { isAuthenticated, isAdmin, authLoading } = useAuth();
+  const router   = useRouter();
+  const pathname = usePathname();
 
   useEffect(() => {
-    if (!authLoading && !isAuthenticated) {
-      router.replace("/login");
+    if (authLoading) return;
+    if (!isAuthenticated) { router.replace("/login"); return; }
+    if (!isAdmin && ADMIN_ONLY_PATHS.some((p) => pathname.startsWith(p))) {
+      router.replace("/my-tasks");
     }
-  }, [isAuthenticated, authLoading, router]);
+  }, [isAuthenticated, isAdmin, authLoading, pathname, router]);
 
   if (authLoading) {
     return (

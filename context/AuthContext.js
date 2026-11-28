@@ -19,7 +19,9 @@ export function AuthProvider({ children }) {
 
   const login = useCallback(async (email, password) => {
     const data = await api.login(email, password); // throws on failure
-    setUser(data?.user ?? null);
+    const user = data?.user ?? null;
+    setUser(user);
+    return user;
   }, []);
 
   const logout = useCallback(async () => {

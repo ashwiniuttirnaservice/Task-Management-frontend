@@ -12,6 +12,8 @@ const SECTION_TITLES = {
   "/reports":   ["Team Reports",        "Daily and weekly productivity summaries"],
   "/members":   ["Team Members",        "Everyone on the team and what they're working on"],
   "/projects":  ["Projects",            "Manage projects and their linked resources"],
+  "/my-tasks":  ["My Tasks",            "Your assigned tasks — today, upcoming, and past"],
+  "/profile":   ["My Profile",          "Your account details and project assignments"],
 };
 
 export default function Topbar() {
@@ -35,9 +37,16 @@ export default function Topbar() {
     return () => document.removeEventListener("mousedown", handler);
   }, []);
 
+  const navDebounceRef = useRef(null);
+
   function handleGlobalSearch(e) {
-    setSearch(e.target.value);
-    router.push("/tasks");
+    const val = e.target.value;
+    setSearch(val);
+    // Navigate to /tasks once, debounced — no push on every keystroke
+    clearTimeout(navDebounceRef.current);
+    navDebounceRef.current = setTimeout(() => {
+      if (pathname !== "/tasks") router.push("/tasks");
+    }, 400);
   }
 
   return (

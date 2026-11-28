@@ -6,7 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useUI }   from "@/context/UIContext";
 import { createMember, updateMember } from "@/actions/teamActions";
 import { memberSchema } from "@/lib/schemas";
-import { Pencil, UserPlus, X, CheckCircle, ChevronDown, Check, Search } from "lucide-react";
+import { Pencil, UserPlus, X, CheckCircle, ChevronDown, Check, Search, KeyRound } from "lucide-react";
 
 const NEW_VALUE        = "__new__";
 const ROLE_OPTIONS     = ["employee", "admin"];
@@ -43,6 +43,7 @@ export default function TeamModal() {
       name: "", workingEmail: "", personalEmail: "",
       contactNumber: "", alternateNumber: "",
       role: "employee", position: "intern", projects: [], isActive: true,
+      password: "",
     },
   });
 
@@ -74,6 +75,7 @@ export default function TeamModal() {
       position:        editingMember?.position        ?? "intern",
       projects:        selectedInitialIds,
       isActive:        editingMember?.isActive        ?? true,
+      password:        "",
     });
   }, [teamModalOpen, editingMember, selectedInitialIds, reset]);
 
@@ -105,10 +107,13 @@ export default function TeamModal() {
 
   function onSubmit(data) {
     setServerError(null);
+    // Strip empty password so the backend doesn't overwrite with blank
+    const payload = { ...data };
+    if (!payload.password) delete payload.password;
     startTransition(async () => {
       const result = editingMember
-        ? await updateMember(editingMember._id, data)
-        : await createMember(data);
+        ? await updateMember(editingMember._id, payload)
+        : await createMember(payload);
       if (result.error) setServerError(result.error);
       else { showToast?.(editingMember ? "Member updated." : "Member added."); closeTeamModal(); }
     });
@@ -208,6 +213,25 @@ export default function TeamModal() {
                   <label className={labelCls}>Alternate Number</label>
                   <input type="tel" placeholder="+91 98765 43210" className={inputCls(errors.alternateNumber)} {...register("alternateNumber")} />
                   <FieldError error={errors.alternateNumber} />
+                </div>
+
+                {/* Login Password */}
+                <div className="sm:col-span-2">
+                  <label className={labelCls}>
+                    <KeyRound size={13} className="inline mr-1 opacity-70" />
+                    Login Password
+                    <span className="ml-1.5 text-text-muted font-normal">
+                      {editingMember ? "— leave blank to keep existing; fill to reset" : "— employee will receive this by email"}
+                    </span>
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Welcome@123"
+                    className={inputCls(errors.password)}
+                    {...register("password")}
+                    autoComplete="off"
+                  />
+                  <FieldError error={errors.password} />
                 </div>
 
                 {/* Projects multi-select */}
