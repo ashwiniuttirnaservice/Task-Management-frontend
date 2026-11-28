@@ -4,7 +4,7 @@ import { useState, useRef, useEffect } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { useUI }   from "@/context/UIContext";
 import { useAuth } from "@/context/AuthContext";
-import { Menu, Search, Sun, Moon, Plus, UserCircle, LogOut } from "lucide-react";
+import { Menu, Search, Plus, UserCircle, LogOut } from "lucide-react";
 
 const SECTION_TITLES = {
   "/dashboard": ["Dashboard Overview",  "Track your team's work, deadlines and daily progress"],
@@ -15,7 +15,7 @@ const SECTION_TITLES = {
 };
 
 export default function Topbar() {
-  const { setSidebarOpen, theme, setTheme, search, setSearch, openAddModal } = useUI();
+  const { setSidebarOpen, search, setSearch, openAddModal } = useUI();
   const { isAdmin, user, logout } = useAuth();
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const dropdownRef = useRef(null);
@@ -38,10 +38,6 @@ export default function Topbar() {
   function handleGlobalSearch(e) {
     setSearch(e.target.value);
     router.push("/tasks");
-  }
-
-  function toggleTheme() {
-    setTheme(theme === "dark" ? "light" : "dark");
   }
 
   return (
@@ -76,15 +72,6 @@ export default function Topbar() {
             className="border-none bg-transparent outline-none w-full text-sm text-text-primary placeholder:text-text-muted"
           />
         </div>
-
-        {/* Theme toggle */}
-        <button
-          onClick={toggleTheme}
-          title="Toggle dark mode"
-          className="w-9 h-9 rounded-xl border border-border bg-surface flex items-center justify-center text-text-secondary hover:bg-primary-light hover:text-primary hover:border-primary transition-colors"
-        >
-          {theme === "dark" ? <Sun size={14} /> : <Moon size={14} />}
-        </button>
 
         {/* Add Task button (admin) */}
         {isAdmin && (

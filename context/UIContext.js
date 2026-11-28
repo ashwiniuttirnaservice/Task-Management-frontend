@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useState, useCallback, useEffect } from "react";
+import { api } from "@/lib/api";
 
 const UIContext = createContext(null);
 
@@ -66,6 +67,26 @@ export function UIProvider({ children }) {
   const [teamForModal,        setTeamForModal]        = useState({});
   const [teamListForModal,    setTeamListForModal]    = useState([]);
   const [projectListForModal, setProjectListForModal] = useState([]);
+  const [refetchingTeam,      setRefetchingTeam]      = useState(false);
+  const [refetchingProjects,  setRefetchingProjects]  = useState(false);
+
+  const refetchTeamForModal = useCallback(async () => {
+    setRefetchingTeam(true);
+    try {
+      const data = await api.getTeamList();
+      if (data?.members) setTeamListForModal(data.members);
+    } catch {}
+    setRefetchingTeam(false);
+  }, []);
+
+  const refetchProjectsForModal = useCallback(async () => {
+    setRefetchingProjects(true);
+    try {
+      const data = await api.getProjects();
+      if (data?.projects) setProjectListForModal(data.projects);
+    } catch {}
+    setRefetchingProjects(false);
+  }, []);
 
   // ---- Search (Topbar) ----
   const [search, setSearch] = useState("");
@@ -81,6 +102,8 @@ export function UIProvider({ children }) {
     projectModalOpen, editingProject, openAddProjectModal, openEditProjectModal, closeProjectModal,
     teamForModal, setTeamForModal, teamListForModal, setTeamListForModal,
     projectListForModal, setProjectListForModal,
+    refetchingTeam, refetchTeamForModal,
+    refetchingProjects, refetchProjectsForModal,
   };
 
   return <UIContext.Provider value={value}>{children}</UIContext.Provider>;

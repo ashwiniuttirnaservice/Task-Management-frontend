@@ -25,7 +25,10 @@ export default function DashboardSection({ initialTasks = [], initialTeam = [] }
 
   const teamRows = Object.keys(teamMap)
     .map((name) => {
-      const empTasks = tasks.filter((t) => t.employeeName === name);
+      const empTasks = tasks.filter((t) => {
+        const members = (t.assignedMembers || []).map((m) => (typeof m === "object" ? m.name : m));
+        return members.includes(name);
+      });
       return { name, ...computeStats(empTasks) };
     })
     .filter((r) => r.total > 0)
@@ -146,7 +149,9 @@ export default function DashboardSection({ initialTasks = [], initialTeam = [] }
               {recent.length ? recent.map((t) => (
                 <tr key={t._id} className="border-b border-border last:border-0 hover:bg-surface-2 transition-colors">
                   <td className="px-3 py-3 font-medium">{t.title}</td>
-                  <td className="px-3 py-3 text-text-secondary">{t.employeeName}</td>
+                  <td className="px-3 py-3 text-text-secondary">
+                    {(t.assignedMembers || []).map((m) => (typeof m === "object" ? m.name : m)).join(", ") || "—"}
+                  </td>
                   <td className="px-3 py-3">
                     <span className={`inline-block text-xs font-semibold px-2.5 py-1 rounded-full ${PRIORITY_CLS[t.priority] ?? ""}`}>{t.priority}</span>
                   </td>

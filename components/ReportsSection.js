@@ -135,7 +135,7 @@ export default function ReportsSection() {
               <tbody>
                 {data.length ? data.map((t) => (
                   <tr key={t._id} className="border-b border-border last:border-0 hover:bg-surface transition-colors">
-                    <td className="px-3 py-3">{t.employeeName}</td>
+                    <td className="px-3 py-3">{(t.assignedMembers || []).map((m) => (typeof m === "object" ? m.name : m)).join(", ") || "—"}</td>
                     <td className="px-3 py-3 text-text-secondary">{t.projectName || "—"}</td>
                     <td className="px-3 py-3 font-medium">{t.title}</td>
                     <td className="px-3 py-3">

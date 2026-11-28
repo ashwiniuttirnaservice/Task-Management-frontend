@@ -4,15 +4,17 @@ import { serverApi }  from "@/lib/serverApi";
 export const metadata = { title: "Tasks — TaskPilot" };
 
 export default async function TasksPage() {
-  const [tasksData, teamData] = await Promise.all([
+  const [tasksData, teamData, projectsData] = await Promise.all([
     serverApi.getTasks(),
     serverApi.getTeam(),
+    serverApi.getProjects(),
   ]);
 
   return (
     <TasksSection
-      initialTasks={tasksData?.tasks   ?? []}
-      initialTeam={teamData?.members   ?? []}
+      initialTasks={tasksData?.tasks      ?? []}
+      initialTeam={teamData?.members      ?? []}
+      initialProjects={projectsData?.projects ?? []}
     />
   );
 }
