@@ -9,7 +9,7 @@ const POSITION_LABELS = { intern: "Intern", frontend: "Frontend", backend: "Back
 const ALL = "all";
 
 export default function TeamSection() {
-  const { teamList, tasks, openAddMemberModal, openEditMemberModal, removeTeamMember } = useApp();
+  const { teamList, tasks, openAddMemberModal, openEditMemberModal, removeTeamMember, isAdmin } = useApp();
 
   const [tab,            setTab]            = useState("active");
   const [search,         setSearch]         = useState("");
@@ -56,9 +56,11 @@ export default function TeamSection() {
             <h2>Team Members &amp; Assigned Projects</h2>
             <span className="panel-hint">Reference list used across the dashboard</span>
           </div>
-          <button className="btn btn-primary-modern" onClick={openAddMemberModal}>
-            <i className="bi bi-person-plus-fill"></i> Add Member
-          </button>
+          {isAdmin && (
+            <button className="btn btn-primary-modern" onClick={openAddMemberModal}>
+              <i className="bi bi-person-plus-fill"></i> Add Member
+            </button>
+          )}
         </div>
 
         {/* Tabs */}
@@ -159,14 +161,16 @@ export default function TeamSection() {
                       </div>
                       <div className="tmc-count">{empTasks.length} task{empTasks.length !== 1 ? "s" : ""} assigned</div>
                     </div>
-                    <div className="tmc-actions">
-                      <button className="action-btn edit" title="Edit member" onClick={() => openEditMemberModal(member)}>
-                        <i className="bi bi-pencil-fill"></i>
-                      </button>
-                      <button className="action-btn delete" title="Delete member" onClick={() => handleDelete(member)}>
-                        <i className="bi bi-trash3-fill"></i>
-                      </button>
-                    </div>
+                    {isAdmin && (
+                      <div className="tmc-actions">
+                        <button className="action-btn edit" title="Edit member" onClick={() => openEditMemberModal(member)}>
+                          <i className="bi bi-pencil-fill"></i>
+                        </button>
+                        <button className="action-btn delete" title="Delete member" onClick={() => handleDelete(member)}>
+                          <i className="bi bi-trash3-fill"></i>
+                        </button>
+                      </div>
+                    )}
                   </div>
 
                   {member.workingEmail && (

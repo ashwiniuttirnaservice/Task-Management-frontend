@@ -19,8 +19,7 @@ export function UIProvider({ children }) {
   }, [theme]);
 
   // ---- Navigation ----
-  const [activeSection, setActiveSection] = useState("dashboard");
-  const [sidebarOpen,   setSidebarOpen]   = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   // ---- Toasts ----
   const [toasts, setToasts] = useState([]);
@@ -56,7 +55,6 @@ export function UIProvider({ children }) {
 
   const value = {
     theme, setTheme,
-    activeSection, setActiveSection,
     sidebarOpen, setSidebarOpen,
     toasts, showToast, dismissToast,
     taskModalOpen, editingTask, openAddModal, openEditModal, closeTaskModal,

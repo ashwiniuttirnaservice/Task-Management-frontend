@@ -1,18 +1,37 @@
 "use client";
 
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useState, useEffect, useCallback } from "react";
+import { api } from "@/lib/api";
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(null);
+  const [user,        setUser]        = useState(null);
+  const [authLoading, setAuthLoading] = useState(true); // true until /me resolves
+
+  // Restore session from cookie on mount
+  useEffect(() => {
+    api.me()
+      .then((data) => setUser(data?.user ?? null))
+      .catch(() => setUser(null))
+      .finally(() => setAuthLoading(false));
+  }, []);
+
+  const login = useCallback(async (email, password) => {
+    const data = await api.login(email, password); // throws on failure
+    setUser(data?.user ?? null);
+  }, []);
+
+  const logout = useCallback(async () => {
+    await api.logout().catch(() => {});
+    setUser(null);
+  }, []);
 
   const isAuthenticated = !!user;
-  const login  = (userData) => setUser(userData);
-  const logout = () => setUser(null);
+  const isAdmin         = user?.role === "admin";
 
   return (
-    <AuthContext.Provider value={{ user, isAuthenticated, login, logout }}>
+    <AuthContext.Provider value={{ user, isAuthenticated, isAdmin, authLoading, login, logout }}>
       {children}
     </AuthContext.Provider>
   );

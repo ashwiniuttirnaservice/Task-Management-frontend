@@ -1,12 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { useApp } from "@/context/AppContext";
 import { computeStats, formatDate, isOverdue, statusClass } from "@/lib/helpers";
 
 const CIRCUMFERENCE = 376.99;
 
 export default function DashboardSection() {
-  const { tasks, team, setActiveSection } = useApp();
+  const { tasks, team } = useApp();
   const stats = computeStats(tasks);
   const offset = CIRCUMFERENCE - (stats.rate / 100) * CIRCUMFERENCE;
 
@@ -125,13 +126,9 @@ export default function DashboardSection() {
           <div className="panel">
             <div className="panel-header">
               <h2>Recent Tasks</h2>
-              <a
-                href="#"
-                className="panel-link"
-                onClick={(e) => { e.preventDefault(); setActiveSection("tasks"); }}
-              >
+              <Link href="/tasks" className="panel-link">
                 View all <i className="bi bi-arrow-right"></i>
-              </a>
+              </Link>
             </div>
             <div className="table-responsive">
               <table className="table modern-table">
