@@ -8,30 +8,33 @@ import { Loader2 } from "lucide-react";
 const ADMIN_ONLY_PATHS = ["/dashboard", "/members", "/projects", "/reports", "/tasks"];
 
 export default function AuthGuard({ children }) {
-  const { isAuthenticated, isAdmin, authLoading } = useAuth();
-  const router   = useRouter();
-  const pathname = usePathname();
+    const { isAuthenticated, isAdmin, authLoading } = useAuth();
+    const router = useRouter();
+    const pathname = usePathname();
 
-  useEffect(() => {
-    if (authLoading) return;
-    if (!isAuthenticated) { router.replace("/login"); return; }
-    if (!isAdmin && ADMIN_ONLY_PATHS.some((p) => pathname.startsWith(p))) {
-      router.replace("/my-tasks");
+    useEffect(() => {
+        if (authLoading) return;
+        if (!isAuthenticated) {
+            router.replace("/login");
+            return;
+        }
+        if (!isAdmin && ADMIN_ONLY_PATHS.some((p) => pathname.startsWith(p))) {
+            router.replace("/my-tasks");
+        }
+    }, [isAuthenticated, isAdmin, authLoading, pathname, router]);
+
+    if (authLoading) {
+        return (
+            <div className="min-h-screen flex items-center justify-center bg-bg">
+                <div className="text-center">
+                    <Loader2 size={36} className="text-primary animate-spin inline-block" />
+                    <p className="text-sm text-text-muted mt-2">Loading…</p>
+                </div>
+            </div>
+        );
     }
-  }, [isAuthenticated, isAdmin, authLoading, pathname, router]);
 
-  if (authLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-bg">
-        <div className="text-center">
-          <Loader2 size={36} className="text-primary animate-spin inline-block" />
-          <p className="text-sm text-text-muted mt-2">Loading…</p>
-        </div>
-      </div>
-    );
-  }
+    if (!isAuthenticated) return null;
 
-  if (!isAuthenticated) return null;
-
-  return children;
+    return children;
 }

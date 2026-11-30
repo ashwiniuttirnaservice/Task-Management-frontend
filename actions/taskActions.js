@@ -1,65 +1,65 @@
 "use server";
 
-import { cookies }      from "next/headers";
+import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 
 const BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5002/api";
 
 async function authedFetch(method, path, body) {
-  const cookieStore = await cookies();
-  const token = cookieStore.get("token")?.value;
+    const cookieStore = await cookies();
+    const token = cookieStore.get("token")?.value;
 
-  let res;
-  try {
-    res = await fetch(`${BASE}${path}`, {
-      method,
-      headers: {
-        "Content-Type": "application/json",
-        ...(token ? { Cookie: `token=${token}` } : {}),
-      },
-      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
-      cache: "no-store",
-    });
-  } catch {
-    return { error: "Could not reach the server. Is the API running?" };
-  }
+    let res;
+    try {
+        res = await fetch(`${BASE}${path}`, {
+            method,
+            headers: {
+                "Content-Type": "application/json",
+                ...(token ? { Cookie: `token=${token}` } : {}),
+            },
+            ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+            cache: "no-store",
+        });
+    } catch {
+        return { error: "Could not reach the server. Is the API running?" };
+    }
 
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) return { error: data.message || `Request failed (${res.status})` };
-  return { success: true };
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return { error: data.message || `Request failed (${res.status})` };
+    return { success: true };
 }
 
 function revalidate() {
-  revalidatePath("/dashboard");
-  revalidatePath("/tasks");
+    revalidatePath("/dashboard");
+    revalidatePath("/tasks");
 }
 
 export async function createTask(payload) {
-  const result = await authedFetch("POST", "/tasks", payload);
-  if (result.success) revalidate();
-  return result;
+    const result = await authedFetch("POST", "/tasks", payload);
+    if (result.success) revalidate();
+    return result;
 }
 
 export async function updateTask(id, payload) {
-  const result = await authedFetch("PUT", `/tasks/${id}`, payload);
-  if (result.success) revalidate();
-  return result;
+    const result = await authedFetch("PUT", `/tasks/${id}`, payload);
+    if (result.success) revalidate();
+    return result;
 }
 
 export async function updateTaskStatus(id, status) {
-  const result = await authedFetch("PATCH", `/tasks/${id}/status`, { status });
-  if (result.success) revalidate();
-  return result;
+    const result = await authedFetch("PATCH", `/tasks/${id}/status`, { status });
+    if (result.success) revalidate();
+    return result;
 }
 
 export async function deleteTask(id) {
-  const result = await authedFetch("DELETE", `/tasks/${id}`);
-  if (result.success) revalidate();
-  return result;
+    const result = await authedFetch("DELETE", `/tasks/${id}`);
+    if (result.success) revalidate();
+    return result;
 }
 
 export async function clearAllTasks() {
-  const result = await authedFetch("DELETE", "/tasks");
-  if (result.success) revalidate();
-  return result;
+    const result = await authedFetch("DELETE", "/tasks");
+    if (result.success) revalidate();
+    return result;
 }

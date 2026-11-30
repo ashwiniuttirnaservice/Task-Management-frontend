@@ -11,90 +11,111 @@
    calm, precise, and easy to scan at a glance.
    ===================================================================== */
 
-:root{
-  /* ---- Light theme palette ---- */
-  --bg: #F5F6FA;
-  --surface: #FFFFFF;
-  --surface-2: #FAFBFC;
-  --border: #E4E7EC;
-  --text-primary: #101828;
-  --text-secondary: #667085;
-  --text-muted: #98A2B3;
+:root {
+    /* ---- Light theme palette ---- */
+    --bg: #f5f6fa;
+    --surface: #ffffff;
+    --surface-2: #fafbfc;
+    --border: #e4e7ec;
+    --text-primary: #101828;
+    --text-secondary: #667085;
+    --text-muted: #98a2b3;
 
-  --primary: #4F46E5;
-  --primary-dark: #4338CA;
-  --primary-light: #EEF2FF;
+    --primary: #4f46e5;
+    --primary-dark: #4338ca;
+    --primary-light: #eef2ff;
 
-  --teal: #0D9488;
-  --teal-light: #E6FFFA;
+    --teal: #0d9488;
+    --teal-light: #e6fffa;
 
-  --amber: #F59E0B;
-  --amber-light: #FFFBEB;
+    --amber: #f59e0b;
+    --amber-light: #fffbeb;
 
-  --blue: #3B82F6;
-  --blue-light: #EFF6FF;
+    --blue: #3b82f6;
+    --blue-light: #eff6ff;
 
-  --red: #EF4444;
-  --red-light: #FEF2F2;
+    --red: #ef4444;
+    --red-light: #fef2f2;
 
-  --sidebar-w: 260px;
+    --sidebar-w: 260px;
 
-  --shadow-sm: 0 1px 2px rgba(16,24,40,.06);
-  --shadow-md: 0 4px 14px rgba(16,24,40,.08);
-  --shadow-lg: 0 12px 28px rgba(16,24,40,.12);
+    --shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.06);
+    --shadow-md: 0 4px 14px rgba(16, 24, 40, 0.08);
+    --shadow-lg: 0 12px 28px rgba(16, 24, 40, 0.12);
 
-  --font-display: 'Poppins', sans-serif;
-  --font-body: 'Inter', sans-serif;
-  --font-mono: 'JetBrains Mono', monospace;
+    --font-display: "Poppins", sans-serif;
+    --font-body: "Inter", sans-serif;
+    --font-mono: "JetBrains Mono", monospace;
 
-  --radius: 14px;
-  --radius-sm: 10px;
+    --radius: 14px;
+    --radius-sm: 10px;
 
-  --transition: .2s ease;
+    --transition: 0.2s ease;
 }
 
-body.dark-mode{
-  --bg: #0B1120;
-  --surface: #131B2E;
-  --surface-2: #0F1626;
-  --border: #253044;
-  --text-primary: #E7EAF0;
-  --text-secondary: #9AA5B8;
-  --text-muted: #7C879C;
+body.dark-mode {
+    --bg: #0b1120;
+    --surface: #131b2e;
+    --surface-2: #0f1626;
+    --border: #253044;
+    --text-primary: #e7eaf0;
+    --text-secondary: #9aa5b8;
+    --text-muted: #7c879c;
 
-  --primary-light: #1E2344;
-  --teal-light: #0F2E2A;
-  --amber-light: #2E260F;
-  --blue-light: #10203D;
-  --red-light: #33171A;
+    --primary-light: #1e2344;
+    --teal-light: #0f2e2a;
+    --amber-light: #2e260f;
+    --blue-light: #10203d;
+    --red-light: #33171a;
 
-  --shadow-sm: 0 1px 2px rgba(0,0,0,.35);
-  --shadow-md: 0 4px 16px rgba(0,0,0,.45);
-  --shadow-lg: 0 16px 32px rgba(0,0,0,.55);
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+    --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.45);
+    --shadow-lg: 0 16px 32px rgba(0, 0, 0, 0.55);
 
-  color-scheme: dark;
+    color-scheme: dark;
 }
 
-body:not(.dark-mode){ color-scheme: light; }
-
-*{ box-sizing: border-box; }
-
-body{
-  margin:0;
-  font-family: var(--font-body);
-  background: var(--bg);
-  color: var(--text-primary);
-  transition: background var(--transition), color var(--transition);
-  -webkit-font-smoothing: antialiased;
+body:not(.dark-mode) {
+    color-scheme: light;
 }
 
-h1,h2,h3{ font-family: var(--font-display); }
+* {
+    box-sizing: border-box;
+}
 
-a{ text-decoration:none; }
+body {
+    margin: 0;
+    font-family: var(--font-body);
+    background: var(--bg);
+    color: var(--text-primary);
+    transition:
+        background var(--transition),
+        color var(--transition);
+    -webkit-font-smoothing: antialiased;
+}
 
-::-webkit-scrollbar{ width:8px; height:8px; }
-::-webkit-scrollbar-thumb{ background: var(--border); border-radius: 8px; }
+h1,
+h2,
+h3 {
+    font-family: var(--font-display);
+}
 
-@media print{
-  body{ background:#fff; color:#000; }
+a {
+    text-decoration: none;
+}
+
+::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 8px;
+}
+
+@media print {
+    body {
+        background: #fff;
+        color: #000;
+    }
 }

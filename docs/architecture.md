@@ -27,6 +27,7 @@ TanStack Query (`useQuery`) drives client components that need re-fetching on fi
 ### Mutations
 
 All writes go through **Server Actions** (`actions/*.js`). Each action:
+
 1. Reads the cookie server-side and calls the API with `fetch`
 2. Calls `revalidatePath()` on success to bust the RSC cache
 3. Returns `{ success: true }` or `{ error: "message" }` — never throws
@@ -48,6 +49,7 @@ Browser visits any (dashboard) route
 ```
 
 **AuthContext** (`context/AuthContext.js`):
+
 - Calls `GET /api/auth/me` on mount to restore session from cookie
 - `authLoading` is `true` until that call settles
 - `login(email, password)` calls the API, sets user state, and returns the user object so callers can redirect based on role
@@ -61,18 +63,18 @@ Browser visits any (dashboard) route
 
 `context/UIContext.js` holds all shared UI state that multiple components need to coordinate:
 
-| State | Purpose |
-|---|---|
-| `sidebarOpen` | Mobile sidebar toggle |
-| `theme` / dark mode | `body.dark-mode` class toggle |
-| `toasts` | Global toast queue |
-| `taskModalOpen`, `editingTask` | Open task modal in add or edit mode |
-| `statusModalTask` | Task currently open in StatusModal |
-| `teamModalOpen`, `editingMember` | Open team modal |
-| `projectModalOpen`, `editingProject` | Open project modal |
-| `teamListForModal` | Snapshot of team list passed to TaskModal dropdown |
-| `projectListForModal` | Snapshot of project list passed to TeamModal dropdown |
-| `search` | Global search string (synced with Topbar input) |
+| State                                | Purpose                                               |
+| ------------------------------------ | ----------------------------------------------------- |
+| `sidebarOpen`                        | Mobile sidebar toggle                                 |
+| `theme` / dark mode                  | `body.dark-mode` class toggle                         |
+| `toasts`                             | Global toast queue                                    |
+| `taskModalOpen`, `editingTask`       | Open task modal in add or edit mode                   |
+| `statusModalTask`                    | Task currently open in StatusModal                    |
+| `teamModalOpen`, `editingMember`     | Open team modal                                       |
+| `projectModalOpen`, `editingProject` | Open project modal                                    |
+| `teamListForModal`                   | Snapshot of team list passed to TaskModal dropdown    |
+| `projectListForModal`                | Snapshot of project list passed to TeamModal dropdown |
+| `search`                             | Global search string (synced with Topbar input)       |
 
 Page-level sections push their initial data into UIContext snapshots on mount (via `setTeamListForModal`, `setProjectListForModal`) so modals have the latest data without an extra fetch.
 

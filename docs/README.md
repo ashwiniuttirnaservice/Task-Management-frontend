@@ -4,15 +4,15 @@ Next.js 14 App Router frontend for the TaskPilot internal team management system
 
 ## Tech Stack
 
-| Layer | Library |
-|---|---|
-| Framework | Next.js 14 (App Router) |
-| Styling | Tailwind CSS v3 + custom design tokens |
-| Icons | Lucide React |
-| State / Cache | TanStack Query v5 |
-| HTTP client | Axios |
-| Forms | React Hook Form + Zod |
-| Export | xlsx (Excel export) |
+| Layer         | Library                                |
+| ------------- | -------------------------------------- |
+| Framework     | Next.js 14 (App Router)                |
+| Styling       | Tailwind CSS v3 + custom design tokens |
+| Icons         | Lucide React                           |
+| State / Cache | TanStack Query v5                      |
+| HTTP client   | Axios                                  |
+| Forms         | React Hook Form + Zod                  |
+| Export        | xlsx (Excel export)                    |
 
 ## Folder Structure
 
@@ -52,8 +52,8 @@ npm run dev        # starts on http://localhost:3000
 
 ## Environment Variables
 
-| Variable | Description | Default |
-|---|---|---|
+| Variable              | Description                 | Default                     |
+| --------------------- | --------------------------- | --------------------------- |
 | `NEXT_PUBLIC_API_URL` | Base URL of the Express API | `http://localhost:5002/api` |
 
 Create a `.env.local` file at the project root if you need to override the default.
