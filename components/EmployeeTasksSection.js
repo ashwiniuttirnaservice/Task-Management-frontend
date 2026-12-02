@@ -18,7 +18,7 @@ import {
     ChevronUp,
     Loader2,
 } from "lucide-react";
-
+import Pagination from "@/components/Pagination";
 export default function EmployeeTasksSection({ initialTasks = [] }) {
     const { setStatusModalTask, statusModalTask } = useUI();
     const queryClient = useQueryClient();
@@ -105,6 +105,22 @@ export default function EmployeeTasksSection({ initialTasks = [] }) {
     // Default view = ALL tasks; the other tabs narrow it to one bucket.
     const [activeTab, setActiveTab] = useState("all");
     const activeList = activeTab === "all" ? tasks : grouped[activeTab];
+    const [taskPage, setTaskPage] = useState(1);
+    const taskPageSize = 9;
+
+    useEffect(() => {
+        setTaskPage(1);
+    }, [activeTab, search, filterPriority, filterStatus]);
+
+    const taskTotalPages = Math.max(1, Math.ceil(activeList.length / taskPageSize));
+    useEffect(() => {
+        if (taskPage > taskTotalPages) setTaskPage(taskTotalPages);
+    }, [taskPage, taskTotalPages]);
+
+    const paginatedTasks = activeList.slice(
+        (taskPage - 1) * taskPageSize,
+        taskPage * taskPageSize
+    );
 
     return (
         <section className="space-y-4">
@@ -209,6 +225,15 @@ export default function EmployeeTasksSection({ initialTasks = [] }) {
                 }}
             />
 
+            {!isFetching && activeList.length > 0 && (
+                <Pagination
+                    page={taskPage}
+                    totalItems={activeList.length}
+                    pageSize={taskPageSize}
+                    onPageChange={setTaskPage}
+                />
+            )}
+
             {isFetching && (
                 <div className="flex items-center justify-center gap-2 py-8 text-sm text-text-muted">
                     <Loader2 size={16} className="animate-spin" />
@@ -218,7 +243,7 @@ export default function EmployeeTasksSection({ initialTasks = [] }) {
 
             {!isFetching && activeList.length > 0 && (
                 <div className="grid gap-3 grid-cols-1 md:grid-cols-2 xl:grid-cols-3">
-                    {activeList.map((t) => (
+                    {paginatedTasks.map((t) => (
                         <TaskCard key={t._id} task={t} onStatus={setStatusModalTask} />
                     ))}
                 </div>
