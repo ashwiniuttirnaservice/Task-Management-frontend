@@ -1,7 +1,7 @@
 import TeamSection from "@/components/TeamSection";
 import { serverApi } from "@/lib/serverApi";
 
-export const metadata = { title: "Members — TaskPilot" };
+export const metadata = { title: "Members — Uttirna-TaskPilot" };
 
 export default async function MembersPage() {
     const [teamData, tasksData, projectsData] = await Promise.all([

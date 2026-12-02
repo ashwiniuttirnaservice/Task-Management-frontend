@@ -15,6 +15,10 @@ import {
     Check,
     Search,
     KeyRound,
+    User,
+    Briefcase,
+    Phone,
+    FolderOpen,
 } from "lucide-react";
 
 const NEW_VALUE = "__new__";
@@ -31,6 +35,23 @@ const inputCls = (err) =>
     `w-full rounded-xl border ${err ? "border-danger" : "border-border"} bg-surface text-text-primary text-sm px-3 py-2.5 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all placeholder:text-text-muted`;
 
 const labelCls = "block text-xs font-semibold text-text-secondary mb-1.5";
+
+function Section({ Icon, title, a, b, children }) {
+    return (
+        <div className="sm:col-span-2 rounded-2xl border border-border p-4">
+            <div className="flex items-center gap-2 mb-3">
+                <span
+                    className="w-7 h-7 rounded-lg flex items-center justify-center text-white"
+                    style={{ background: `linear-gradient(135deg, ${a}, ${b})` }}
+                >
+                    <Icon size={14} />
+                </span>
+                <h3 className="text-sm font-semibold text-text-primary">{title}</h3>
+            </div>
+            {children}
+        </div>
+    );
+}
 
 function FieldError({ error }) {
     if (!error) return null;
@@ -58,7 +79,6 @@ export default function TeamModal() {
         register,
         handleSubmit,
         control,
-        watch,
         setValue,
         reset,
         formState: { errors, isDirty },
@@ -77,8 +97,6 @@ export default function TeamModal() {
             password: "",
         },
     });
-
-    const selectedIds = watch("projects"); // string[]  of _id
 
     const existingNames = useMemo(
         () =>
@@ -102,6 +120,7 @@ export default function TeamModal() {
         setNameChoice(NEW_VALUE);
         setDropdownOpen(false);
         setProjSearch("");
+        setServerError(null);
         reset({
             name: editingMember?.name ?? "",
             workingEmail: editingMember?.workingEmail ?? "",
@@ -160,37 +179,68 @@ export default function TeamModal() {
         });
     }
 
+    function onInvalid() {
+        setServerError("Please fix the highlighted fields before saving.");
+    }
+
     const filteredProjects = projectListForModal.filter(
         (p) => !projSearch || p.name.toLowerCase().includes(projSearch.toLowerCase())
     );
 
     return (
         <>
-            <div className="fixed inset-0 bg-black/50 z-[1040]" onClick={closeTeamModal} />
+            <div
+                className="fixed inset-0 z-[1040] bg-black/50 backdrop-blur-[2px]"
+                onClick={isPending ? undefined : closeTeamModal}
+            />
 
-            <div className="fixed inset-0 z-[1050] flex items-center justify-center p-4">
-                <div className="bg-surface rounded-2xl shadow-lg w-full max-w-2xl border border-border max-h-[90vh] flex flex-col">
+            {/* This layer sits above the backdrop, so it must handle outside clicks itself. */}
+            <div
+                className="fixed inset-0 z-[1050] flex items-center justify-center p-4"
+                onMouseDown={(e) => {
+                    if (e.target === e.currentTarget && !isPending) closeTeamModal();
+                }}
+            >
+                <div
+                    className="bg-surface rounded-3xl shadow-lg w-full max-w-2xl border border-border max-h-[90vh] flex flex-col overflow-hidden"
+                    onMouseDown={(e) => e.stopPropagation()}
+                >
                     <form
-                        onSubmit={handleSubmit(onSubmit)}
+                        onSubmit={handleSubmit(onSubmit, onInvalid)}
+                        noValidate
                         autoComplete="off"
                         className="flex flex-col min-h-0"
                     >
                         {/* Header */}
-                        <div className="flex items-center justify-between px-6 py-4 border-b border-border shrink-0">
-                            <h2 className="font-semibold text-text-primary flex items-center gap-2">
-                                {editingMember ? (
-                                    <Pencil size={15} className="text-primary" />
-                                ) : (
-                                    <UserPlus size={15} className="text-primary" />
-                                )}
-                                {editingMember ? "Edit Team Member" : "Add Team Member"}
-                            </h2>
+                        <div
+                            className="flex items-center justify-between px-6 py-4 shrink-0 text-white"
+                            style={{ background: "linear-gradient(135deg, #4f46e5, #8b5cf6)" }}
+                        >
+                            <div className="flex items-center gap-3">
+                                <span
+                                    className="w-10 h-10 rounded-xl flex items-center justify-center"
+                                    style={{ background: "rgba(255,255,255,.2)" }}
+                                >
+                                    {editingMember ? <Pencil size={18} /> : <UserPlus size={18} />}
+                                </span>
+                                <div>
+                                    <h2 className="font-semibold leading-tight">
+                                        {editingMember ? "Edit Team Member" : "Add Team Member"}
+                                    </h2>
+                                    <p className="text-xs text-white/75">
+                                        {editingMember
+                                            ? "Update the details below"
+                                            : "Fill in the details to add a new member"}
+                                    </p>
+                                </div>
+                            </div>
                             <button
                                 type="button"
                                 onClick={closeTeamModal}
-                                className="w-7 h-7 rounded-lg flex items-center justify-center text-text-muted hover:text-text-primary hover:bg-border transition-colors"
+                                disabled={isPending}
+                                className="w-8 h-8 rounded-lg flex items-center justify-center text-white/80 hover:text-white hover:bg-white/20 transition-colors disabled:opacity-50"
                             >
-                                <X size={14} />
+                                <X size={16} />
                             </button>
                         </div>
 
@@ -203,129 +253,160 @@ export default function TeamModal() {
                             )}
 
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                {/* Name */}
-                                <div className="sm:col-span-2">
-                                    <label className={labelCls}>
-                                        Employee Name <span className="text-danger">*</span>
-                                    </label>
-                                    <select
-                                        className={inputCls(false)}
-                                        value={nameChoice}
-                                        onChange={(e) => handleNameChoice(e.target.value)}
-                                    >
-                                        <option value={NEW_VALUE}>+ Add New Employee</option>
-                                        {existingNames.map((n) => (
-                                            <option key={n} value={n}>
-                                                {n}
-                                            </option>
-                                        ))}
-                                    </select>
-                                    {nameChoice === NEW_VALUE && (
-                                        <input
-                                            type="text"
-                                            placeholder="e.g. Priya Sharma"
-                                            className={`mt-2 ${inputCls(errors.name)}`}
-                                            {...register("name")}
-                                        />
-                                    )}
-                                    <FieldError error={errors.name} />
-                                </div>
+                                {/* Basic info */}
+                                <Section Icon={User} title="Basic info" a="#4f46e5" b="#8b5cf6">
+                                    <div className="space-y-4">
+                                        <div>
+                                            <label className={labelCls}>
+                                                Employee Name <span className="text-danger">*</span>
+                                            </label>
+                                            <select
+                                                className={inputCls(false)}
+                                                value={nameChoice}
+                                                onChange={(e) => handleNameChoice(e.target.value)}
+                                            >
+                                                <option value={NEW_VALUE}>
+                                                    + Add New Employee
+                                                </option>
+                                                {existingNames.map((n) => (
+                                                    <option key={n} value={n}>
+                                                        {n}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                            {nameChoice === NEW_VALUE && (
+                                                <input
+                                                    type="text"
+                                                    placeholder="e.g. Priya Sharma"
+                                                    className={`mt-2 ${inputCls(errors.name)}`}
+                                                    {...register("name")}
+                                                />
+                                            )}
+                                            <FieldError error={errors.name} />
+                                        </div>
 
-                                {/* Active toggle (edit only) */}
-                                {editingMember && (
-                                    <div className="sm:col-span-2 flex items-center gap-3">
-                                        <input
-                                            type="checkbox"
-                                            id="isActive"
-                                            className="w-4 h-4 rounded accent-primary cursor-pointer"
-                                            {...register("isActive")}
-                                        />
-                                        <label
-                                            htmlFor="isActive"
-                                            className="text-sm text-text-primary cursor-pointer"
-                                        >
-                                            Active member
-                                        </label>
-                                        <span className="text-xs text-text-muted">
-                                            (uncheck to mark as inactive)
-                                        </span>
+                                        {/* Active toggle (edit only) */}
+                                        {editingMember && (
+                                            <div className="flex items-center gap-3 rounded-xl border border-border px-3 py-2.5">
+                                                <input
+                                                    type="checkbox"
+                                                    id="isActive"
+                                                    className="w-4 h-4 rounded accent-primary cursor-pointer"
+                                                    {...register("isActive")}
+                                                />
+                                                <label
+                                                    htmlFor="isActive"
+                                                    className="text-sm text-text-primary cursor-pointer"
+                                                >
+                                                    Active member
+                                                </label>
+                                                <span className="text-xs text-text-muted">
+                                                    (uncheck to mark as inactive)
+                                                </span>
+                                            </div>
+                                        )}
                                     </div>
-                                )}
+                                </Section>
 
-                                <div>
+                                {/* Role & position */}
+                                <Section
+                                    Icon={Briefcase}
+                                    title="Role & position"
+                                    a="#0d9488"
+                                    b="#34d399"
+                                >
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                        <div>
+                                            <label className={labelCls}>
+                                                Role <span className="text-danger">*</span>
+                                            </label>
+                                            <select
+                                                className={inputCls(false)}
+                                                {...register("role")}
+                                            >
+                                                {ROLE_OPTIONS.map((r) => (
+                                                    <option key={r} value={r}>
+                                                        {r.charAt(0).toUpperCase() + r.slice(1)}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                        </div>
+
+                                        <div>
+                                            <label className={labelCls}>
+                                                Position <span className="text-danger">*</span>
+                                            </label>
+                                            <select
+                                                className={inputCls(false)}
+                                                {...register("position")}
+                                            >
+                                                {POSITION_OPTIONS.map((p) => (
+                                                    <option key={p} value={p}>
+                                                        {POSITION_LABELS[p]}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                        </div>
+                                    </div>
+                                </Section>
+
+                                {/* Contact */}
+                                <Section Icon={Phone} title="Contact" a="#d97706" b="#fbbf24">
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                        <div>
+                                            <label className={labelCls}>Working Email</label>
+                                            <input
+                                                type="email"
+                                                placeholder="priya@uttirna.in"
+                                                className={inputCls(errors.workingEmail)}
+                                                {...register("workingEmail")}
+                                            />
+                                            <FieldError error={errors.workingEmail} />
+                                        </div>
+
+                                        <div>
+                                            <label className={labelCls}>Personal Email</label>
+                                            <input
+                                                type="email"
+                                                placeholder="priya@gmail.com"
+                                                className={inputCls(errors.personalEmail)}
+                                                {...register("personalEmail")}
+                                            />
+                                            <FieldError error={errors.personalEmail} />
+                                        </div>
+
+                                        <div>
+                                            <label className={labelCls}>Contact Number</label>
+                                            <input
+                                                type="tel"
+                                                placeholder="+91 98765 43210"
+                                                className={inputCls(errors.contactNumber)}
+                                                {...register("contactNumber")}
+                                            />
+                                            <FieldError error={errors.contactNumber} />
+                                        </div>
+
+                                        <div>
+                                            <label className={labelCls}>Alternate Number</label>
+                                            <input
+                                                type="tel"
+                                                placeholder="+91 98765 43210"
+                                                className={inputCls(errors.alternateNumber)}
+                                                {...register("alternateNumber")}
+                                            />
+                                            <FieldError error={errors.alternateNumber} />
+                                        </div>
+                                    </div>
+                                </Section>
+
+                                {/* Login */}
+                                <Section
+                                    Icon={KeyRound}
+                                    title="Login access"
+                                    a="#db2777"
+                                    b="#fb7185"
+                                >
                                     <label className={labelCls}>
-                                        Role <span className="text-danger">*</span>
-                                    </label>
-                                    <select className={inputCls(false)} {...register("role")}>
-                                        {ROLE_OPTIONS.map((r) => (
-                                            <option key={r} value={r}>
-                                                {r.charAt(0).toUpperCase() + r.slice(1)}
-                                            </option>
-                                        ))}
-                                    </select>
-                                </div>
-
-                                <div>
-                                    <label className={labelCls}>
-                                        Position <span className="text-danger">*</span>
-                                    </label>
-                                    <select className={inputCls(false)} {...register("position")}>
-                                        {POSITION_OPTIONS.map((p) => (
-                                            <option key={p} value={p}>
-                                                {POSITION_LABELS[p]}
-                                            </option>
-                                        ))}
-                                    </select>
-                                </div>
-
-                                <div>
-                                    <label className={labelCls}>Working Email</label>
-                                    <input
-                                        type="email"
-                                        placeholder="priya@uttirna.in"
-                                        className={inputCls(errors.workingEmail)}
-                                        {...register("workingEmail")}
-                                    />
-                                    <FieldError error={errors.workingEmail} />
-                                </div>
-
-                                <div>
-                                    <label className={labelCls}>Personal Email</label>
-                                    <input
-                                        type="email"
-                                        placeholder="priya@gmail.com"
-                                        className={inputCls(errors.personalEmail)}
-                                        {...register("personalEmail")}
-                                    />
-                                    <FieldError error={errors.personalEmail} />
-                                </div>
-
-                                <div>
-                                    <label className={labelCls}>Contact Number</label>
-                                    <input
-                                        type="tel"
-                                        placeholder="+91 98765 43210"
-                                        className={inputCls(errors.contactNumber)}
-                                        {...register("contactNumber")}
-                                    />
-                                    <FieldError error={errors.contactNumber} />
-                                </div>
-
-                                <div>
-                                    <label className={labelCls}>Alternate Number</label>
-                                    <input
-                                        type="tel"
-                                        placeholder="+91 98765 43210"
-                                        className={inputCls(errors.alternateNumber)}
-                                        {...register("alternateNumber")}
-                                    />
-                                    <FieldError error={errors.alternateNumber} />
-                                </div>
-
-                                {/* Login Password */}
-                                <div className="sm:col-span-2">
-                                    <label className={labelCls}>
-                                        <KeyRound size={13} className="inline mr-1 opacity-70" />
                                         Login Password
                                         <span className="ml-1.5 text-text-muted font-normal">
                                             {editingMember
@@ -341,11 +422,15 @@ export default function TeamModal() {
                                         autoComplete="off"
                                     />
                                     <FieldError error={errors.password} />
-                                </div>
+                                </Section>
 
                                 {/* Projects multi-select */}
-                                <div className="sm:col-span-2">
-                                    <label className={labelCls}>Assigned Projects</label>
+                                <Section
+                                    Icon={FolderOpen}
+                                    title="Assigned projects"
+                                    a="#2563eb"
+                                    b="#60a5fa"
+                                >
                                     <Controller
                                         name="projects"
                                         control={control}
@@ -489,7 +574,7 @@ export default function TeamModal() {
                                             </div>
                                         )}
                                     />
-                                </div>
+                                </Section>
                             </div>
                         </div>
 
@@ -498,20 +583,27 @@ export default function TeamModal() {
                             <button
                                 type="button"
                                 onClick={closeTeamModal}
-                                className="px-4 py-2 rounded-xl border border-border bg-surface text-text-secondary text-sm font-semibold hover:bg-border transition-colors"
+                                disabled={isPending}
+                                className="px-4 py-2 rounded-xl border border-border bg-surface text-text-secondary text-sm font-semibold hover:bg-border transition-colors disabled:opacity-50"
                             >
                                 Cancel
                             </button>
                             <button
                                 type="submit"
                                 disabled={isPending || (!!editingMember && !isDirty)}
-                                className="flex items-center gap-2 px-5 py-2 rounded-xl bg-gradient-to-r from-primary to-primary-dark text-white text-sm font-semibold shadow-[0_4px_12px_rgba(79,70,229,.3)] hover:-translate-y-px hover:shadow-[0_8px_18px_rgba(79,70,229,.4)] disabled:opacity-60 disabled:cursor-not-allowed transition-all"
+                                className="flex items-center gap-2 px-5 py-2 rounded-xl bg-gradient-to-r from-primary to-primary-dark text-white text-sm font-semibold shadow-[0_4px_12px_rgba(79,70,229,.3)] hover:-translate-y-px hover:shadow-[0_8px_18px_rgba(79,70,229,.4)] disabled:opacity-60 disabled:cursor-not-allowed transition-all min-w-[140px] justify-center"
                             >
-                                {isPending && (
-                                    <span className="w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+                                {isPending ? (
+                                    <>
+                                        <span className="w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+                                        Saving…
+                                    </>
+                                ) : (
+                                    <>
+                                        <CheckCircle size={15} />
+                                        Save Member
+                                    </>
                                 )}
-                                {!isPending && <CheckCircle size={15} />}
-                                {isPending ? "Saving…" : "Save Member"}
                             </button>
                         </div>
                     </form>

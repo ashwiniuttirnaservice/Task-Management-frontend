@@ -19,7 +19,7 @@ function ShellInner({ children }) {
                 <Topbar />
                 <main className="flex-1 p-6 max-lg:p-4">{children}</main>
                 <footer className="px-6 py-4 text-center text-xs text-text-muted border-t border-border">
-                    &copy; 2026 TaskPilot — Internal Team Management System
+                    &copy; 2026 Uttirna-TaskPilot — Internal Team Management System
                 </footer>
             </div>
             <StatusModal />

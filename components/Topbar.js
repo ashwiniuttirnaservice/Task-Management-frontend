@@ -73,16 +73,6 @@ export default function Topbar() {
             {/* Right actions */}
             <div className="ml-auto flex items-center gap-2">
                 {/* Search */}
-                <div className="hidden md:flex items-center gap-2 bg-surface border border-border rounded-xl px-3 py-2 min-w-[220px] focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 transition-all">
-                    <Search size={14} className="text-text-muted shrink-0" />
-                    <input
-                        type="text"
-                        placeholder="Search tasks, employees..."
-                        value={search}
-                        onChange={handleGlobalSearch}
-                        className="border-none bg-transparent outline-none w-full text-sm text-text-primary placeholder:text-text-muted"
-                    />
-                </div>
 
                 {/* Add Task button (admin) */}
                 {isAdmin && (

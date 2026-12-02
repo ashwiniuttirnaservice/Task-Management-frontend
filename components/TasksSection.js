@@ -6,205 +6,28 @@ import { useUI } from "@/context/UIContext";
 import { useAuth } from "@/context/AuthContext";
 import { deleteTask } from "@/actions/taskActions";
 import { api } from "@/lib/api";
-import { formatDate, isOverdue, initials, todayISO } from "@/lib/helpers";
+import { todayISO } from "@/lib/helpers";
 import { exportTasksToExcel } from "@/lib/excelExport";
 import { confirmDelete } from "@/lib/confirm";
+import { bucketOf, BUCKET_META, PRIORITY_OPTIONS, STATUS_OPTIONS } from "@/lib/taskTheme";
+import MultiSelectFilter from "@/components/MultiSelectFilter";
+import TaskCard from "@/components/TaskCard";
+import TaskTabs from "@/components/TaskTabs";
+import FilterChip from "@/components/FilterChip";
 import {
     Search,
     SlidersHorizontal,
     FileSpreadsheet,
     X,
-    AlertTriangle,
-    RefreshCw,
-    Pencil,
-    Trash2,
     ClipboardX,
     ChevronDown,
     ChevronUp,
-    Calendar,
-    CalendarClock,
-    CalendarX2,
     Loader2,
 } from "lucide-react";
 
-// ── helpers ────────────────────────────────────────────────────────────────
-
 const today = todayISO();
 
-function bucket(task) {
-    if (task.deadline < today) return "past";
-    if (task.deadline === today) return "today";
-    return "upcoming";
-}
-
-// ── style maps ─────────────────────────────────────────────────────────────
-
-const PRIORITY_CLS = {
-    High: "bg-danger-light text-danger border-danger/20",
-    Medium: "bg-amber-light text-amber border-amber/20",
-    Low: "bg-teal-light text-teal border-teal/20",
-};
-const STATUS_CLS = {
-    Pending: "bg-amber-light text-amber",
-    "In Progress": "bg-blue-light text-blue",
-    Completed: "bg-teal-light text-teal",
-};
-
-const BUCKET_META = {
-    today: {
-        label: "Today",
-        Icon: Calendar,
-        ring: "border-l-primary",
-        header: "text-primary",
-        badge: "bg-primary-light text-primary",
-        card: "border-l-4 border-l-primary",
-    },
-    upcoming: {
-        label: "Upcoming",
-        Icon: CalendarClock,
-        ring: "border-l-teal",
-        header: "text-teal",
-        badge: "bg-teal-light text-teal",
-        card: "border-l-4 border-l-teal",
-    },
-    past: {
-        label: "Past / Overdue",
-        Icon: CalendarX2,
-        ring: "border-l-danger",
-        header: "text-danger",
-        badge: "bg-danger-light text-danger",
-        card: "border-l-4 border-l-danger",
-    },
-};
-
-const BUCKET_ORDER = ["today", "upcoming", "past"];
-
-// ── chip ───────────────────────────────────────────────────────────────────
-
-function FilterChip({ label, onRemove }) {
-    return (
-        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-primary-light text-primary border border-primary/20">
-            {label}
-            <button
-                type="button"
-                onClick={onRemove}
-                className="hover:text-danger transition-colors"
-            >
-                <X size={11} />
-            </button>
-        </span>
-    );
-}
-
-// ── task card ──────────────────────────────────────────────────────────────
-
-function TaskCard({ task, bucketKey, onEdit, onStatus, onDelete, isAdmin }) {
-    const { card } = BUCKET_META[bucketKey];
-    // assignedMembers is populated: [{ _id, name, position }]
-    const members = (task.assignedMembers || []).filter((m) => m && typeof m === "object");
-    const shown = members.slice(0, 3);
-    const extra = members.length - shown.length;
-    const overdue = isOverdue(task);
-
-    return (
-        <div
-            className={`bg-surface border border-border rounded-xl p-4 ${card} hover:shadow-sm transition-shadow`}
-        >
-            {/* Top row */}
-            <div className="flex items-start justify-between gap-2 mb-2">
-                <p className="font-semibold text-sm text-text-primary leading-snug flex-1">
-                    {task.title}
-                </p>
-                <div className="flex items-center gap-1 shrink-0">
-                    <button
-                        onClick={() => onStatus(task)}
-                        title="Update status"
-                        className="w-6 h-6 rounded-lg border border-border bg-surface flex items-center justify-center text-text-muted hover:bg-blue-light hover:text-blue hover:border-blue transition-colors"
-                    >
-                        <RefreshCw size={11} />
-                    </button>
-                    <button
-                        onClick={() => onEdit(task)}
-                        title="Edit"
-                        className="w-6 h-6 rounded-lg border border-border bg-surface flex items-center justify-center text-text-muted hover:bg-primary-light hover:text-primary hover:border-primary transition-colors"
-                    >
-                        <Pencil size={11} />
-                    </button>
-                    {isAdmin && (
-                        <button
-                            onClick={() => onDelete(task)}
-                            title="Delete"
-                            className="w-6 h-6 rounded-lg border border-border bg-surface flex items-center justify-center text-text-muted hover:bg-danger-light hover:text-danger hover:border-danger transition-colors"
-                        >
-                            <Trash2 size={11} />
-                        </button>
-                    )}
-                </div>
-            </div>
-
-            {/* Description */}
-            {task.description && (
-                <p className="text-xs text-text-muted mb-3 leading-relaxed line-clamp-2">
-                    {task.description}
-                </p>
-            )}
-
-            {/* Meta row */}
-            <div className="flex flex-wrap items-center gap-1.5 mb-3">
-                <span
-                    className={`text-xs font-semibold px-2 py-0.5 rounded-full border ${PRIORITY_CLS[task.priority] ?? ""}`}
-                >
-                    {task.priority}
-                </span>
-                <span
-                    className={`text-xs font-semibold px-2 py-0.5 rounded-full ${STATUS_CLS[task.status] ?? ""}`}
-                >
-                    {task.status}
-                </span>
-                {task.projectName && (
-                    <span className="text-xs px-2 py-0.5 rounded-full bg-border text-text-secondary">
-                        {task.projectName}
-                    </span>
-                )}
-            </div>
-
-            {/* Footer */}
-            <div className="flex items-center justify-between gap-2">
-                {/* Avatar stack */}
-                <div className="flex items-center gap-1.5">
-                    <div className="flex -space-x-1.5">
-                        {shown.map((m) => (
-                            <span
-                                key={m._id}
-                                title={m.name}
-                                className="w-6 h-6 rounded-full bg-primary-light text-primary flex items-center justify-center text-[0.6rem] font-bold ring-2 ring-surface"
-                            >
-                                {initials(m.name)}
-                            </span>
-                        ))}
-                        {extra > 0 && (
-                            <span className="w-6 h-6 rounded-full bg-border text-text-secondary flex items-center justify-center text-[0.6rem] font-bold ring-2 ring-surface">
-                                +{extra}
-                            </span>
-                        )}
-                    </div>
-                    {members.length === 1 && (
-                        <span className="text-xs text-text-secondary">{members[0].name}</span>
-                    )}
-                </div>
-
-                {/* Deadline */}
-                <div
-                    className={`flex items-center gap-1 text-xs whitespace-nowrap ${overdue ? "text-danger font-semibold" : "text-text-muted"}`}
-                >
-                    {overdue && <AlertTriangle size={11} />}
-                    <span>{formatDate(task.deadline)}</span>
-                    {task.endTime && <span className="opacity-70">{task.endTime}</span>}
-                </div>
-            </div>
-        </div>
-    );
-}
+const memberId = (m) => m._id?.toString() ?? m._id;
 
 // ── main component ─────────────────────────────────────────────────────────
 
@@ -224,7 +47,7 @@ export default function TasksSection({
         statusModalTask,
     } = useUI();
     const { isAdmin } = useAuth();
-    const [isPending, startTransition] = useTransition();
+    const [, startTransition] = useTransition();
     const queryClient = useQueryClient();
 
     // Push modal snapshots once on mount
@@ -257,16 +80,48 @@ export default function TasksSection({
     // ── filters ───────────────────────────────────────────────────────────
     const [filtersOpen, setFiltersOpen] = useState(false);
     const [search, setSearch] = useState("");
-    const [filterMember, setFilterMember] = useState("");
-    const [filterProject, setFilterProject] = useState("");
-    const [filterPriority, setFilterPriority] = useState("");
-    const [filterStatus, setFilterStatus] = useState("");
+    const [filterMembers, setFilterMembers] = useState([]); // multi-select (ids)
+    const [filterProjects, setFilterProjects] = useState([]); // multi-select (names)
+    const [filterMemberStatus, setFilterMemberStatus] = useState(""); // "" | active | inactive
+    const [filterPriority, setFilterPriority] = useState([]); // multi-select
+    const [filterStatus, setFilterStatus] = useState([]); // multi-select
 
     const eligibleTeam = useMemo(
         () => initialTeam.filter((m) => m.role !== "admin"),
         [initialTeam]
     );
-    const projectNames = useMemo(() => initialProjects.map((p) => p.name), [initialProjects]);
+
+    // member options follow the Active/Inactive filter
+    const memberOptions = useMemo(
+        () =>
+            eligibleTeam
+                .filter((m) => {
+                    if (filterMemberStatus === "active") return m.isActive !== false;
+                    if (filterMemberStatus === "inactive") return m.isActive === false;
+                    return true;
+                })
+                .map((m) => ({ value: memberId(m), label: m.name, sub: m.position })),
+        [eligibleTeam, filterMemberStatus]
+    );
+
+    const projectOptions = useMemo(
+        () => initialProjects.map((p) => ({ value: p.name, label: p.name, sub: p.status })),
+        [initialProjects]
+    );
+
+    function handleMemberStatus(val) {
+        setFilterMemberStatus(val);
+        // drop already-picked members that no longer match the chosen status
+        if (val) {
+            setFilterMembers((prev) =>
+                prev.filter((id) => {
+                    const m = eligibleTeam.find((t) => memberId(t) === id);
+                    if (!m) return false;
+                    return val === "active" ? m.isActive !== false : m.isActive === false;
+                })
+            );
+        }
+    }
 
     // Debounce search
     const searchDebounceRef = useRef(null);
@@ -282,8 +137,9 @@ export default function TasksSection({
     const queryKey = [
         "tasks",
         {
-            member: filterMember,
-            project: filterProject,
+            members: filterMembers,
+            projects: filterProjects,
+            memberStatus: filterMemberStatus,
             priority: filterPriority,
             status: filterStatus,
             search: debouncedSearch,
@@ -294,8 +150,10 @@ export default function TasksSection({
         queryKey,
         queryFn: () =>
             api.getTasks({
-                member: filterMember,
-                project: filterProject,
+                members: filterMembers,
+                // project names are URI-encoded so a comma inside a name can't split the list
+                projects: filterProjects.map(encodeURIComponent),
+                memberStatus: filterMemberStatus,
                 priority: filterPriority,
                 status: filterStatus,
                 search: debouncedSearch,
@@ -307,11 +165,18 @@ export default function TasksSection({
     const tasks = queryData?.tasks ?? initialTasks;
 
     function clearFilter(key) {
-        if (key === "member") setFilterMember("");
-        if (key === "project") setFilterProject("");
-        if (key === "priority") setFilterPriority("");
-        if (key === "status") setFilterStatus("");
-        if (key === "search") {
+        if (key.startsWith("member:")) {
+            const id = key.slice("member:".length);
+            setFilterMembers((prev) => prev.filter((x) => x !== id));
+        } else if (key.startsWith("project:")) {
+            const name = key.slice("project:".length);
+            setFilterProjects((prev) => prev.filter((x) => x !== name));
+        } else if (key === "memberStatus") setFilterMemberStatus("");
+        else if (key.startsWith("priority:"))
+            setFilterPriority((prev) => prev.filter((x) => x !== key.slice(9)));
+        else if (key.startsWith("status:"))
+            setFilterStatus((prev) => prev.filter((x) => x !== key.slice(7)));
+        else if (key === "search") {
             setSearch("");
             setDebouncedSearch("");
         }
@@ -320,23 +185,34 @@ export default function TasksSection({
     function clearAllFilters() {
         setSearch("");
         setDebouncedSearch("");
-        setFilterMember("");
-        setFilterProject("");
-        setFilterPriority("");
-        setFilterStatus("");
+        setFilterMembers([]);
+        setFilterProjects([]);
+        setFilterMemberStatus("");
+        setFilterPriority([]);
+        setFilterStatus([]);
     }
 
-    const filterMemberName = filterMember
-        ? (eligibleTeam.find((m) => (m._id?.toString() ?? m._id) === filterMember)?.name ??
-          filterMember)
-        : "";
+    const memberNameById = useMemo(() => {
+        const map = {};
+        eligibleTeam.forEach((m) => {
+            map[memberId(m)] = m.name;
+        });
+        return map;
+    }, [eligibleTeam]);
 
     const activeFilters = [
         search && { key: "search", label: `"${search}"` },
-        filterMember && { key: "member", label: `Member: ${filterMemberName}` },
-        filterProject && { key: "project", label: `Project: ${filterProject}` },
-        filterPriority && { key: "priority", label: `Priority: ${filterPriority}` },
-        filterStatus && { key: "status", label: `Status: ${filterStatus}` },
+        ...filterMembers.map((id) => ({
+            key: `member:${id}`,
+            label: `Member: ${memberNameById[id] ?? id}`,
+        })),
+        ...filterProjects.map((name) => ({ key: `project:${name}`, label: `Project: ${name}` })),
+        filterMemberStatus && {
+            key: "memberStatus",
+            label: `Members: ${filterMemberStatus === "active" ? "Active" : "Inactive"}`,
+        },
+        ...filterPriority.map((v) => ({ key: `priority:${v}`, label: `Priority: ${v}` })),
+        ...filterStatus.map((v) => ({ key: `status:${v}`, label: `Status: ${v}` })),
     ].filter(Boolean);
 
     const hasFilters = activeFilters.length > 0;
@@ -344,9 +220,13 @@ export default function TasksSection({
     // ── group into buckets ────────────────────────────────────────────────
     const grouped = useMemo(() => {
         const g = { today: [], upcoming: [], past: [] };
-        tasks.forEach((t) => g[bucket(t)].push(t));
+        tasks.forEach((t) => g[bucketOf(t)].push(t));
         return g;
     }, [tasks]);
+
+    // Default view = ALL tasks; the other tabs narrow to one bucket.
+    const [activeTab, setActiveTab] = useState("all");
+    const activeList = activeTab === "all" ? tasks : grouped[activeTab];
 
     // ── actions ───────────────────────────────────────────────────────────
     async function handleDelete(task) {
@@ -370,7 +250,7 @@ export default function TasksSection({
             showToast("No tasks to export.", "info");
             return;
         }
-        exportTasksToExcel(tasks, `TaskPilot_Tasks_${today}.xlsx`, "Tasks");
+        exportTasksToExcel(tasks, `Uttirna-TaskPilot_Tasks_${today}.xlsx`, "Tasks");
         showToast("Tasks exported to Excel.");
     }
 
@@ -383,9 +263,15 @@ export default function TasksSection({
             {/* ── top bar ──────────────────────────────────────────────────── */}
             <div className="bg-surface border border-border rounded-2xl shadow-sm p-4">
                 <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="text-base font-semibold text-text-primary font-display mr-auto">
-                        All Tasks
-                    </h2>
+                    <div className="mr-auto">
+                        <h2 className="text-base font-semibold text-text-primary font-display">
+                            All Tasks
+                        </h2>
+                        <span className="text-xs text-text-muted">
+                            {tasks.length} task{tasks.length !== 1 ? "s" : ""}
+                            {hasFilters ? " match your filters" : " in total"}
+                        </span>
+                    </div>
 
                     {/* Search */}
                     <div className="flex items-center gap-2 bg-surface border border-border rounded-xl px-3 py-2 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 transition-all min-w-[200px]">
@@ -438,71 +324,56 @@ export default function TasksSection({
 
                 {/* Filter accordion */}
                 {filtersOpen && (
-                    <div className="mt-3 pt-3 border-t border-border grid grid-cols-2 md:grid-cols-4 gap-3">
+                    <div className="mt-3 pt-3 border-t border-border grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3">
+                        <MultiSelectFilter
+                            label="Team Members"
+                            options={memberOptions}
+                            value={filterMembers}
+                            onChange={setFilterMembers}
+                            placeholder="All Members"
+                            searchPlaceholder="Search members…"
+                            emptyText="No members found."
+                            showAvatar
+                        />
+                        <MultiSelectFilter
+                            label="Projects"
+                            options={projectOptions}
+                            value={filterProjects}
+                            onChange={setFilterProjects}
+                            placeholder="All Projects"
+                            searchPlaceholder="Search projects…"
+                            emptyText="No projects created yet."
+                        />
                         <div>
                             <label className="block text-xs font-semibold text-text-secondary mb-1">
-                                Member
+                                Member Status
                             </label>
                             <select
                                 className={selectCls}
-                                value={filterMember}
-                                onChange={(e) => setFilterMember(e.target.value)}
+                                value={filterMemberStatus}
+                                onChange={(e) => handleMemberStatus(e.target.value)}
                             >
-                                <option value="">All Members</option>
-                                {eligibleTeam.map((m) => (
-                                    <option key={m._id} value={m._id?.toString() ?? m._id}>
-                                        {m.name}
-                                    </option>
-                                ))}
+                                <option value="">Active + Inactive</option>
+                                <option value="active">Active members</option>
+                                <option value="inactive">Inactive members</option>
                             </select>
                         </div>
-                        <div>
-                            <label className="block text-xs font-semibold text-text-secondary mb-1">
-                                Project
-                            </label>
-                            <select
-                                className={selectCls}
-                                value={filterProject}
-                                onChange={(e) => setFilterProject(e.target.value)}
-                            >
-                                <option value="">All Projects</option>
-                                {projectNames.map((n) => (
-                                    <option key={n} value={n}>
-                                        {n}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
-                        <div>
-                            <label className="block text-xs font-semibold text-text-secondary mb-1">
-                                Priority
-                            </label>
-                            <select
-                                className={selectCls}
-                                value={filterPriority}
-                                onChange={(e) => setFilterPriority(e.target.value)}
-                            >
-                                <option value="">All Priorities</option>
-                                <option value="High">High</option>
-                                <option value="Medium">Medium</option>
-                                <option value="Low">Low</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label className="block text-xs font-semibold text-text-secondary mb-1">
-                                Status
-                            </label>
-                            <select
-                                className={selectCls}
-                                value={filterStatus}
-                                onChange={(e) => setFilterStatus(e.target.value)}
-                            >
-                                <option value="">All Statuses</option>
-                                <option value="Pending">Pending</option>
-                                <option value="In Progress">In Progress</option>
-                                <option value="Completed">Completed</option>
-                            </select>
-                        </div>
+                        <MultiSelectFilter
+                            label="Priority"
+                            options={PRIORITY_OPTIONS}
+                            value={filterPriority}
+                            onChange={setFilterPriority}
+                            placeholder="All Priorities"
+                            searchPlaceholder="Search priority…"
+                        />
+                        <MultiSelectFilter
+                            label="Status"
+                            options={STATUS_OPTIONS}
+                            value={filterStatus}
+                            onChange={setFilterStatus}
+                            placeholder="All Statuses"
+                            searchPlaceholder="Search status…"
+                        />
                     </div>
                 )}
 
@@ -527,61 +398,47 @@ export default function TasksSection({
                 )}
             </div>
 
-            {/* ── loading overlay ───────────────────────────────────────────── */}
+            {/* ── All / Today / Upcoming / Past tabs ─────────────────────── */}
+            <TaskTabs
+                activeTab={activeTab}
+                onChange={setActiveTab}
+                counts={{
+                    all: tasks.length,
+                    ...Object.fromEntries(Object.entries(grouped).map(([k, v]) => [k, v.length])),
+                }}
+            />
+
             {isFetching && (
-                <div className="flex items-center justify-center gap-2 py-4 text-sm text-text-muted">
+                <div className="flex items-center justify-center gap-2 py-8 text-sm text-text-muted">
                     <Loader2 size={16} className="animate-spin" />
                     Loading tasks…
                 </div>
             )}
 
-            {/* ── bucketed sections ─────────────────────────────────────────── */}
-            {!isFetching &&
-                BUCKET_ORDER.map((key) => {
-                    const { label, Icon, header, badge } = BUCKET_META[key];
-                    const list = grouped[key];
-                    if (!list.length) return null;
-                    return (
-                        <div
-                            key={key}
-                            className="bg-surface border border-border rounded-2xl shadow-sm p-4"
-                        >
-                            <div className="flex items-center gap-2 mb-3">
-                                <Icon size={16} className={header} />
-                                <h3 className={`text-sm font-semibold ${header}`}>{label}</h3>
-                                <span
-                                    className={`text-xs font-bold px-2 py-0.5 rounded-full ${badge}`}
-                                >
-                                    {list.length}
-                                </span>
-                            </div>
-                            <div
-                                className={`grid gap-3 ${list.length === 1 ? "grid-cols-1" : "grid-cols-1 md:grid-cols-2 xl:grid-cols-3"}`}
-                            >
-                                {list.map((t) => (
-                                    <TaskCard
-                                        key={t._id}
-                                        task={t}
-                                        bucketKey={key}
-                                        onEdit={openEditModal}
-                                        onStatus={setStatusModalTask}
-                                        onDelete={handleDelete}
-                                        isAdmin={isAdmin}
-                                    />
-                                ))}
-                            </div>
-                        </div>
-                    );
-                })}
+            {!isFetching && activeList.length > 0 && (
+                <div className="grid gap-3 grid-cols-1 md:grid-cols-2 xl:grid-cols-3">
+                    {activeList.map((t) => (
+                        <TaskCard
+                            key={t._id}
+                            task={t}
+                            onEdit={openEditModal}
+                            onStatus={setStatusModalTask}
+                            onDelete={handleDelete}
+                            isAdmin={isAdmin}
+                        />
+                    ))}
+                </div>
+            )}
 
-            {/* ── empty state ───────────────────────────────────────────────── */}
-            {!isFetching && !tasks.length && (
+            {!isFetching && activeList.length === 0 && (
                 <div className="bg-surface border border-border rounded-2xl shadow-sm py-14 text-center">
                     <ClipboardX size={36} className="text-text-muted opacity-30 mx-auto mb-3" />
                     <p className="text-sm text-text-muted">
                         {hasFilters
                             ? "No tasks match the current filters."
-                            : "No tasks yet. Add your first task to get started."}
+                            : tasks.length === 0
+                              ? "No tasks yet. Add your first task to get started."
+                              : BUCKET_META[activeTab].empty}
                     </p>
                     {hasFilters && (
                         <button

@@ -2,7 +2,7 @@ import "./globals.css";
 import { AppProvider } from "@/context/AppContext";
 
 export const metadata = {
-    title: "TaskPilot | Team Lead Dashboard",
+    title: "Uttirna-TaskPilot | Team Lead Dashboard",
     description:
         "Team Lead Task Management Dashboard — track employee work, deadlines and daily progress.",
 };

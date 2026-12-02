@@ -65,7 +65,7 @@ export default function Sidebar() {
                         <Kanban size={18} />
                     </span>
                     <span className="text-white font-bold text-xl tracking-tight font-display">
-                        TaskPilot
+                        UttirnaTaskPilot
                     </span>
                 </div>
 

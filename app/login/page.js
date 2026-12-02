@@ -54,7 +54,7 @@ export default function LoginPage() {
                         <Kanban size={26} className="text-white" />
                     </div>
                     <h1 className="text-2xl font-bold text-text-primary font-display tracking-tight">
-                        TaskPilot
+                        Uttirna-TaskPilot
                     </h1>
                     <p className="text-sm text-text-muted mt-1">Internal Team Management</p>
                 </div>

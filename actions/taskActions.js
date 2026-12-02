@@ -24,9 +24,10 @@ async function authedFetch(method, path, body) {
         return { error: "Could not reach the server. Is the API running?" };
     }
 
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) return { error: data.message || `Request failed (${res.status})` };
-    return { success: true };
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) return { error: json.message || `Request failed (${res.status})` };
+    // return the unwrapped payload so callers can read e.g. data.task._id
+    return { success: true, data: json.data ?? null };
 }
 
 function revalidate() {
@@ -62,4 +63,9 @@ export async function clearAllTasks() {
     const result = await authedFetch("DELETE", "/tasks");
     if (result.success) revalidate();
     return result;
+}
+
+// Called from the browser after attachments are uploaded directly to the backend
+export async function revalidateTasks() {
+    revalidate();
 }
