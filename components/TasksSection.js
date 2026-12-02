@@ -1,169 +1,455 @@
 "use client";
 
-import { useApp } from "@/context/AppContext";
-import { formatDate, isOverdue, statusClass, initials } from "@/lib/helpers";
+import { useState, useMemo, useTransition, useEffect, useRef } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useUI } from "@/context/UIContext";
+import { useAuth } from "@/context/AuthContext";
+import { deleteTask } from "@/actions/taskActions";
+import { api } from "@/lib/api";
+import { todayISO } from "@/lib/helpers";
 import { exportTasksToExcel } from "@/lib/excelExport";
 import { confirmDelete } from "@/lib/confirm";
+import { bucketOf, BUCKET_META, PRIORITY_OPTIONS, STATUS_OPTIONS } from "@/lib/taskTheme";
+import MultiSelectFilter from "@/components/MultiSelectFilter";
+import TaskCard from "@/components/TaskCard";
+import TaskTabs from "@/components/TaskTabs";
+import FilterChip from "@/components/FilterChip";
+import {
+    Search,
+    SlidersHorizontal,
+    FileSpreadsheet,
+    X,
+    ClipboardX,
+    ChevronDown,
+    ChevronUp,
+    Loader2,
+} from "lucide-react";
 
-const SORT_COLUMNS = [
-  { key: "employeeName", label: "Employee" },
-  { key: "title", label: "Task Title" },
-  { key: null, label: "Project" },
-  { key: "priority", label: "Priority" },
-  { key: "status", label: "Status" },
-  { key: "startDate", label: "Start Date" },
-  { key: "deadline", label: "Deadline" }
-];
+const today = todayISO();
 
-export default function TasksSection() {
-  const {
-    team, filteredTasks,
-    search, setSearch,
-    filterEmployee, setFilterEmployee,
-    filterPriority, setFilterPriority,
-    filterStatus, setFilterStatus,
-    sortKey, sortDir, toggleSort, resetFilters,
-    openEditModal, setStatusModalTaskId, removeTask,
-    showToast
-  } = useApp();
+const memberId = (m) => m._id?.toString() ?? m._id;
 
-  function handleExport() {
-    if (!filteredTasks.length) {
-      showToast("No tasks to export.", "info");
-      return;
+// ── main component ─────────────────────────────────────────────────────────
+
+export default function TasksSection({
+    initialTasks = [],
+    initialTeam = [],
+    initialProjects = [],
+}) {
+    const {
+        openEditModal,
+        setStatusModalTask,
+        showToast,
+        setTeamForModal,
+        setTeamListForModal,
+        setProjectListForModal,
+        taskModalOpen,
+        statusModalTask,
+    } = useUI();
+    const { isAdmin } = useAuth();
+    const [, startTransition] = useTransition();
+    const queryClient = useQueryClient();
+
+    // Push modal snapshots once on mount
+    useEffect(() => {
+        const map = {};
+        initialTeam.forEach((m) => {
+            map[m.name] = m.projects || [];
+        });
+        setTeamForModal(map);
+        setTeamListForModal(initialTeam);
+    }, [initialTeam, setTeamForModal, setTeamListForModal]);
+
+    useEffect(() => {
+        setProjectListForModal(initialProjects);
+    }, [initialProjects, setProjectListForModal]);
+
+    // Refetch tasks whenever the task modal or status modal closes
+    const prevModalOpen = useRef(taskModalOpen);
+    const prevStatusTask = useRef(statusModalTask);
+    useEffect(() => {
+        const taskModalClosed = prevModalOpen.current && !taskModalOpen;
+        const statusModalClosed = prevStatusTask.current && !statusModalTask;
+        if (taskModalClosed || statusModalClosed) {
+            queryClient.invalidateQueries({ queryKey: ["tasks"] });
+        }
+        prevModalOpen.current = taskModalOpen;
+        prevStatusTask.current = statusModalTask;
+    }, [taskModalOpen, statusModalTask, queryClient]);
+
+    // ── filters ───────────────────────────────────────────────────────────
+    const [filtersOpen, setFiltersOpen] = useState(false);
+    const [search, setSearch] = useState("");
+    const [filterMembers, setFilterMembers] = useState([]); // multi-select (ids)
+    const [filterProjects, setFilterProjects] = useState([]); // multi-select (names)
+    const [filterMemberStatus, setFilterMemberStatus] = useState(""); // "" | active | inactive
+    const [filterPriority, setFilterPriority] = useState([]); // multi-select
+    const [filterStatus, setFilterStatus] = useState([]); // multi-select
+
+    const eligibleTeam = useMemo(
+        () => initialTeam.filter((m) => m.role !== "admin"),
+        [initialTeam]
+    );
+
+    // member options follow the Active/Inactive filter
+    const memberOptions = useMemo(
+        () =>
+            eligibleTeam
+                .filter((m) => {
+                    if (filterMemberStatus === "active") return m.isActive !== false;
+                    if (filterMemberStatus === "inactive") return m.isActive === false;
+                    return true;
+                })
+                .map((m) => ({ value: memberId(m), label: m.name, sub: m.position })),
+        [eligibleTeam, filterMemberStatus]
+    );
+
+    const projectOptions = useMemo(
+        () => initialProjects.map((p) => ({ value: p.name, label: p.name, sub: p.status })),
+        [initialProjects]
+    );
+
+    function handleMemberStatus(val) {
+        setFilterMemberStatus(val);
+        // drop already-picked members that no longer match the chosen status
+        if (val) {
+            setFilterMembers((prev) =>
+                prev.filter((id) => {
+                    const m = eligibleTeam.find((t) => memberId(t) === id);
+                    if (!m) return false;
+                    return val === "active" ? m.isActive !== false : m.isActive === false;
+                })
+            );
+        }
     }
-    exportTasksToExcel(filteredTasks, `TaskPilot_Tasks_${new Date().toISOString().split("T")[0]}.xlsx`, "Tasks");
-    showToast("Tasks exported to Excel.");
-  }
 
-  async function handleDelete(task) {
-    const confirmed = await confirmDelete({
-      title: "Delete this task?",
-      text: `"${task.title}" will be permanently removed.`
+    // Debounce search
+    const searchDebounceRef = useRef(null);
+    const [debouncedSearch, setDebouncedSearch] = useState("");
+
+    function handleSearch(val) {
+        setSearch(val);
+        clearTimeout(searchDebounceRef.current);
+        searchDebounceRef.current = setTimeout(() => setDebouncedSearch(val), 400);
+    }
+
+    // ── TanStack Query ────────────────────────────────────────────────────
+    const queryKey = [
+        "tasks",
+        {
+            members: filterMembers,
+            projects: filterProjects,
+            memberStatus: filterMemberStatus,
+            priority: filterPriority,
+            status: filterStatus,
+            search: debouncedSearch,
+        },
+    ];
+
+    const { data: queryData, isFetching } = useQuery({
+        queryKey,
+        queryFn: () =>
+            api.getTasks({
+                members: filterMembers,
+                // project names are URI-encoded so a comma inside a name can't split the list
+                projects: filterProjects.map(encodeURIComponent),
+                memberStatus: filterMemberStatus,
+                priority: filterPriority,
+                status: filterStatus,
+                search: debouncedSearch,
+            }),
+        initialData: { tasks: initialTasks },
+        staleTime: 0,
     });
-    if (confirmed) await removeTask(task._id);
-  }
 
-  return (
-    <section className="page-section active">
-      <div className="panel">
-        <div className="panel-header filters-header">
-          <h2>All Tasks</h2>
-          <div className="filters-bar">
-            <div className="search-box">
-              <i className="bi bi-search"></i>
-              <input
-                type="text"
-                placeholder="Search by title, employee..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
+    const tasks = queryData?.tasks ?? initialTasks;
+
+    function clearFilter(key) {
+        if (key.startsWith("member:")) {
+            const id = key.slice("member:".length);
+            setFilterMembers((prev) => prev.filter((x) => x !== id));
+        } else if (key.startsWith("project:")) {
+            const name = key.slice("project:".length);
+            setFilterProjects((prev) => prev.filter((x) => x !== name));
+        } else if (key === "memberStatus") setFilterMemberStatus("");
+        else if (key.startsWith("priority:"))
+            setFilterPriority((prev) => prev.filter((x) => x !== key.slice(9)));
+        else if (key.startsWith("status:"))
+            setFilterStatus((prev) => prev.filter((x) => x !== key.slice(7)));
+        else if (key === "search") {
+            setSearch("");
+            setDebouncedSearch("");
+        }
+    }
+
+    function clearAllFilters() {
+        setSearch("");
+        setDebouncedSearch("");
+        setFilterMembers([]);
+        setFilterProjects([]);
+        setFilterMemberStatus("");
+        setFilterPriority([]);
+        setFilterStatus([]);
+    }
+
+    const memberNameById = useMemo(() => {
+        const map = {};
+        eligibleTeam.forEach((m) => {
+            map[memberId(m)] = m.name;
+        });
+        return map;
+    }, [eligibleTeam]);
+
+    const activeFilters = [
+        search && { key: "search", label: `"${search}"` },
+        ...filterMembers.map((id) => ({
+            key: `member:${id}`,
+            label: `Member: ${memberNameById[id] ?? id}`,
+        })),
+        ...filterProjects.map((name) => ({ key: `project:${name}`, label: `Project: ${name}` })),
+        filterMemberStatus && {
+            key: "memberStatus",
+            label: `Members: ${filterMemberStatus === "active" ? "Active" : "Inactive"}`,
+        },
+        ...filterPriority.map((v) => ({ key: `priority:${v}`, label: `Priority: ${v}` })),
+        ...filterStatus.map((v) => ({ key: `status:${v}`, label: `Status: ${v}` })),
+    ].filter(Boolean);
+
+    const hasFilters = activeFilters.length > 0;
+
+    // ── group into buckets ────────────────────────────────────────────────
+    const grouped = useMemo(() => {
+        const g = { today: [], upcoming: [], past: [] };
+        tasks.forEach((t) => g[bucketOf(t)].push(t));
+        return g;
+    }, [tasks]);
+
+    // Default view = ALL tasks; the other tabs narrow to one bucket.
+    const [activeTab, setActiveTab] = useState("all");
+    const activeList = activeTab === "all" ? tasks : grouped[activeTab];
+
+    // ── actions ───────────────────────────────────────────────────────────
+    async function handleDelete(task) {
+        const confirmed = await confirmDelete({
+            title: "Delete this task?",
+            text: `"${task.title}" will be permanently removed.`,
+        });
+        if (!confirmed) return;
+        startTransition(async () => {
+            const result = await deleteTask(task._id);
+            if (result.error) showToast(result.error, "danger");
+            else {
+                showToast("Task deleted.", "danger");
+                queryClient.invalidateQueries({ queryKey: ["tasks"] });
+            }
+        });
+    }
+
+    function handleExport() {
+        if (!tasks.length) {
+            showToast("No tasks to export.", "info");
+            return;
+        }
+        exportTasksToExcel(tasks, `Uttirna-TaskPilot_Tasks_${today}.xlsx`, "Tasks");
+        showToast("Tasks exported to Excel.");
+    }
+
+    const inputCls =
+        "w-full rounded-xl border border-border bg-surface text-text-primary text-sm px-3 py-2 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all";
+    const selectCls = inputCls;
+
+    return (
+        <section className="space-y-4">
+            {/* ── top bar ──────────────────────────────────────────────────── */}
+            <div className="bg-surface border border-border rounded-2xl shadow-sm p-4">
+                <div className="flex flex-wrap items-center gap-2">
+                    <div className="mr-auto">
+                        <h2 className="text-base font-semibold text-text-primary font-display">
+                            All Tasks
+                        </h2>
+                        <span className="text-xs text-text-muted">
+                            {tasks.length} task{tasks.length !== 1 ? "s" : ""}
+                            {hasFilters ? " match your filters" : " in total"}
+                        </span>
+                    </div>
+
+                    {/* Search */}
+                    <div className="flex items-center gap-2 bg-surface border border-border rounded-xl px-3 py-2 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 transition-all min-w-[200px]">
+                        <Search size={14} className="text-text-muted shrink-0" />
+                        <input
+                            type="text"
+                            placeholder="Search tasks…"
+                            value={search}
+                            onChange={(e) => handleSearch(e.target.value)}
+                            className="border-none bg-transparent outline-none w-full text-sm text-text-primary placeholder:text-text-muted"
+                        />
+                        {search && (
+                            <button
+                                type="button"
+                                onClick={() => clearFilter("search")}
+                                className="text-text-muted hover:text-danger transition-colors"
+                            >
+                                <X size={12} />
+                            </button>
+                        )}
+                    </div>
+
+                    {/* Filters toggle */}
+                    <button
+                        onClick={() => setFiltersOpen((o) => !o)}
+                        className={`flex items-center gap-1.5 px-3 py-2 rounded-xl border text-sm font-semibold transition-colors ${
+                            hasFilters
+                                ? "border-primary bg-primary-light text-primary"
+                                : "border-border bg-surface text-text-secondary hover:bg-primary-light hover:text-primary hover:border-primary"
+                        }`}
+                    >
+                        <SlidersHorizontal size={14} />
+                        Filters
+                        {hasFilters && (
+                            <span className="w-4 h-4 rounded-full bg-primary text-white text-[0.6rem] flex items-center justify-center font-bold">
+                                {activeFilters.length}
+                            </span>
+                        )}
+                        {filtersOpen ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                    </button>
+
+                    <button
+                        onClick={handleExport}
+                        className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-gradient-to-r from-teal to-teal-500 text-white text-sm font-semibold hover:-translate-y-px transition-all"
+                    >
+                        <FileSpreadsheet size={14} />
+                        <span className="hidden sm:inline">Export</span>
+                    </button>
+                </div>
+
+                {/* Filter accordion */}
+                {filtersOpen && (
+                    <div className="mt-3 pt-3 border-t border-border grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3">
+                        <MultiSelectFilter
+                            label="Team Members"
+                            options={memberOptions}
+                            value={filterMembers}
+                            onChange={setFilterMembers}
+                            placeholder="All Members"
+                            searchPlaceholder="Search members…"
+                            emptyText="No members found."
+                            showAvatar
+                        />
+                        <MultiSelectFilter
+                            label="Projects"
+                            options={projectOptions}
+                            value={filterProjects}
+                            onChange={setFilterProjects}
+                            placeholder="All Projects"
+                            searchPlaceholder="Search projects…"
+                            emptyText="No projects created yet."
+                        />
+                        <div>
+                            <label className="block text-xs font-semibold text-text-secondary mb-1">
+                                Member Status
+                            </label>
+                            <select
+                                className={selectCls}
+                                value={filterMemberStatus}
+                                onChange={(e) => handleMemberStatus(e.target.value)}
+                            >
+                                <option value="">Active + Inactive</option>
+                                <option value="active">Active members</option>
+                                <option value="inactive">Inactive members</option>
+                            </select>
+                        </div>
+                        <MultiSelectFilter
+                            label="Priority"
+                            options={PRIORITY_OPTIONS}
+                            value={filterPriority}
+                            onChange={setFilterPriority}
+                            placeholder="All Priorities"
+                            searchPlaceholder="Search priority…"
+                        />
+                        <MultiSelectFilter
+                            label="Status"
+                            options={STATUS_OPTIONS}
+                            value={filterStatus}
+                            onChange={setFilterStatus}
+                            placeholder="All Statuses"
+                            searchPlaceholder="Search status…"
+                        />
+                    </div>
+                )}
+
+                {/* Active filter chips */}
+                {hasFilters && (
+                    <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                        <span className="text-xs text-text-muted">Active:</span>
+                        {activeFilters.map((f) => (
+                            <FilterChip
+                                key={f.key}
+                                label={f.label}
+                                onRemove={() => clearFilter(f.key)}
+                            />
+                        ))}
+                        <button
+                            onClick={clearAllFilters}
+                            className="text-xs text-text-muted hover:text-danger transition-colors underline-offset-2 hover:underline ml-1"
+                        >
+                            Clear all
+                        </button>
+                    </div>
+                )}
             </div>
 
-            <select className="form-select filter-select" value={filterEmployee} onChange={(e) => setFilterEmployee(e.target.value)}>
-              <option value="">All Employees</option>
-              {Object.keys(team).map((name) => (
-                <option key={name} value={name}>{name}</option>
-              ))}
-            </select>
+            {/* ── All / Today / Upcoming / Past tabs ─────────────────────── */}
+            <TaskTabs
+                activeTab={activeTab}
+                onChange={setActiveTab}
+                counts={{
+                    all: tasks.length,
+                    ...Object.fromEntries(Object.entries(grouped).map(([k, v]) => [k, v.length])),
+                }}
+            />
 
-            <select className="form-select filter-select" value={filterPriority} onChange={(e) => setFilterPriority(e.target.value)}>
-              <option value="">All Priority</option>
-              <option value="High">High</option>
-              <option value="Medium">Medium</option>
-              <option value="Low">Low</option>
-            </select>
+            {isFetching && (
+                <div className="flex items-center justify-center gap-2 py-8 text-sm text-text-muted">
+                    <Loader2 size={16} className="animate-spin" />
+                    Loading tasks…
+                </div>
+            )}
 
-            <select className="form-select filter-select" value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)}>
-              <option value="">All Status</option>
-              <option value="Pending">Pending</option>
-              <option value="In Progress">In Progress</option>
-              <option value="Completed">Completed</option>
-            </select>
+            {!isFetching && activeList.length > 0 && (
+                <div className="grid gap-3 grid-cols-1 md:grid-cols-2 xl:grid-cols-3">
+                    {activeList.map((t) => (
+                        <TaskCard
+                            key={t._id}
+                            task={t}
+                            onEdit={openEditModal}
+                            onStatus={setStatusModalTask}
+                            onDelete={handleDelete}
+                            isAdmin={isAdmin}
+                        />
+                    ))}
+                </div>
+            )}
 
-            <button className="btn btn-outline-modern" title="Reset filters" onClick={resetFilters}>
-              <i className="bi bi-arrow-counterclockwise"></i>
-            </button>
-
-            <button className="btn btn-success-modern" onClick={handleExport}>
-              <i className="bi bi-file-earmark-excel-fill"></i>
-              <span className="d-none d-md-inline"> Export Excel</span>
-            </button>
-          </div>
-        </div>
-
-        <div className="table-responsive">
-          <table className="table modern-table">
-            <thead>
-              <tr>
-                {SORT_COLUMNS.map((col) => (
-                  <th
-                    key={col.label}
-                    data-sort={col.key || undefined}
-                    onClick={col.key ? () => toggleSort(col.key) : undefined}
-                    style={col.key ? { cursor: "pointer" } : undefined}
-                  >
-                    {col.label} {col.key && <i className="bi bi-arrow-down-up"></i>}
-                    {sortKey === col.key && col.key && (
-                      <i className={`bi ${sortDir === 1 ? "bi-caret-up-fill" : "bi-caret-down-fill"} ms-1`}></i>
+            {!isFetching && activeList.length === 0 && (
+                <div className="bg-surface border border-border rounded-2xl shadow-sm py-14 text-center">
+                    <ClipboardX size={36} className="text-text-muted opacity-30 mx-auto mb-3" />
+                    <p className="text-sm text-text-muted">
+                        {hasFilters
+                            ? "No tasks match the current filters."
+                            : tasks.length === 0
+                              ? "No tasks yet. Add your first task to get started."
+                              : BUCKET_META[activeTab].empty}
+                    </p>
+                    {hasFilters && (
+                        <button
+                            onClick={clearAllFilters}
+                            className="mt-2 text-xs text-primary hover:underline"
+                        >
+                            Clear filters
+                        </button>
                     )}
-                  </th>
-                ))}
-                <th className="text-end">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredTasks.map((t) => (
-                <tr key={t._id}>
-                  <td>
-                    <div className="emp-cell">
-                      <span className="emp-dot">{initials(t.employeeName)}</span>
-                      <span>{t.employeeName}</span>
-                    </div>
-                  </td>
-                  <td>
-                    <div className="fw-semibold">{t.title}</div>
-                    <div className="text-muted-sm">
-                      {(t.description || "").slice(0, 60)}{t.description.length > 60 ? "…" : ""}
-                    </div>
-                  </td>
-                  <td>{t.projectName || "—"}</td>
-                  <td><span className={`badge-priority priority-${t.priority}`}>{t.priority}</span></td>
-                  <td><span className={`badge-status ${statusClass(t.status)}`}>{t.status}</span></td>
-                  <td>
-                    {formatDate(t.startDate)}
-                    {t.startTime && <div className="text-muted-sm">{t.startTime}</div>}
-                  </td>
-                  <td className={isOverdue(t) ? "deadline-overdue" : ""}>
-                    {formatDate(t.deadline)}{isOverdue(t) && <i className="bi bi-exclamation-triangle-fill ms-1"></i>}
-                    {t.endTime && <div className="text-muted-sm">{t.endTime}</div>}
-                  </td>
-                  <td>
-                    <div className="row-actions">
-                      <button className="action-btn status" title="Update status" onClick={() => setStatusModalTaskId(t._id)}>
-                        <i className="bi bi-arrow-repeat"></i>
-                      </button>
-                      <button className="action-btn edit" title="Edit task" onClick={() => openEditModal(t)}>
-                        <i className="bi bi-pencil-fill"></i>
-                      </button>
-                      <button className="action-btn delete" title="Delete task" onClick={() => handleDelete(t)}>
-                        <i className="bi bi-trash3-fill"></i>
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        {!filteredTasks.length && (
-          <div className="empty-state">
-            <i className="bi bi-clipboard-x"></i>
-            <p>No tasks found. Try adjusting filters or add a new task.</p>
-          </div>
-        )}
-      </div>
-    </section>
-  );
+                </div>
+            )}
+        </section>
+    );
 }
