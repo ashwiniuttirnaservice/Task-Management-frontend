@@ -7,6 +7,7 @@ import { useUI } from "@/context/UIContext";
 import { useAuth } from "@/context/AuthContext";
 import { deleteProject } from "@/actions/projectActions";
 import { formatSize } from "@/lib/resourceUtils";
+import Pagination from "@/components/Pagination";
 import {
     Plus,
     FolderOpen,
@@ -462,6 +463,22 @@ export default function ProjectsSection({ initialProjects = [], initialTeam = []
         })),
     ].filter(Boolean);
     const hasFilters = activeFilters.length > 0;
+    const [projectPage, setProjectPage] = useState(1);
+    const projectPageSize = 9;
+
+    useEffect(() => {
+        setProjectPage(1);
+    }, [search, filterProjects, filterMembers, filterMemberStatus, filterStatus]);
+
+    const projectTotalPages = Math.max(1, Math.ceil(projects.length / projectPageSize));
+    useEffect(() => {
+        if (projectPage > projectTotalPages) setProjectPage(projectTotalPages);
+    }, [projectPage, projectTotalPages]);
+
+    const paginatedProjects = projects.slice(
+        (projectPage - 1) * projectPageSize,
+        projectPage * projectPageSize
+    );
 
     function clearAll() {
         setSearch("");
@@ -606,6 +623,15 @@ export default function ProjectsSection({ initialProjects = [], initialTeam = []
                 </div>
             )}
 
+            {projects.length > 0 && (
+                <Pagination
+                    page={projectPage}
+                    totalItems={projects.length}
+                    pageSize={projectPageSize}
+                    onPageChange={setProjectPage}
+                />
+            )}
+
             {projects.length === 0 ? (
                 <div className="bg-surface border border-border rounded-2xl p-12 text-center">
                     <FolderOpen size={36} className="text-text-muted opacity-40 mx-auto mb-3" />
@@ -621,7 +647,7 @@ export default function ProjectsSection({ initialProjects = [], initialTeam = []
                 <div
                     className={`grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 ${isPending ? "opacity-60 pointer-events-none" : ""}`}
                 >
-                    {projects.map((project) => (
+                    {paginatedProjects.map((project) => (
                         <ProjectCard
                             key={project._id}
                             project={project}
@@ -632,6 +658,7 @@ export default function ProjectsSection({ initialProjects = [], initialTeam = []
                     ))}
                 </div>
             )}
+
         </div>
     );
 }
