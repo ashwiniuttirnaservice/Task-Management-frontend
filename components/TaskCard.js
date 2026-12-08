@@ -1,7 +1,24 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { CheckCircle2, Flag, FolderOpen, Pencil, Trash2, Users, Paperclip, Link, GitBranch, FileText, CloudUpload, Palette, Box, Image as ImageIcon, Video, FileSpreadsheet } from "lucide-react";
+import {
+    CheckCircle2,
+    Flag,
+    FolderOpen,
+    Pencil,
+    Trash2,
+    Users,
+    Paperclip,
+    Link,
+    GitBranch,
+    FileText,
+    CloudUpload,
+    Palette,
+    Box,
+    Image as ImageIcon,
+    Video,
+    FileSpreadsheet,
+} from "lucide-react";
 import { initials } from "@/lib/helpers";
 import { formatSize } from "@/lib/resourceUtils";
 import { cardKeyOf, isTaskOverdue, PRIORITY_CLS, STATUS_META, getTheme } from "@/lib/taskTheme";
@@ -12,9 +29,17 @@ import TaskCardFrame, { BucketBadge } from "@/components/TaskCardFrame";
 import TaskSchedule from "@/components/TaskSchedule";
 
 const TYPE_ICONS = {
-    repository: GitBranch, document: FileText, deployment: CloudUpload,
-    design: Palette, reference: Link, image: ImageIcon, pdf: FileText,
-    video: Video, excel: FileSpreadsheet, link: Link, other: Box,
+    repository: GitBranch,
+    document: FileText,
+    deployment: CloudUpload,
+    design: Palette,
+    reference: Link,
+    image: ImageIcon,
+    pdf: FileText,
+    video: Video,
+    excel: FileSpreadsheet,
+    link: Link,
+    other: Box,
 };
 
 export default function TaskCard({ task, onStatus, onEdit, onDelete, isAdmin = false }) {
@@ -30,7 +55,9 @@ export default function TaskCard({ task, onStatus, onEdit, onDelete, isAdmin = f
 
     function toggleComplete() {
         const next = done ? "Pending" : "Completed";
-        startTransition(async () => { await updateTaskStatus(task._id, next); });
+        startTransition(async () => {
+            await updateTaskStatus(task._id, next);
+        });
     }
 
     // assignedMembers is populated: [{ _id, name, position }]
@@ -50,16 +77,19 @@ export default function TaskCard({ task, onStatus, onEdit, onDelete, isAdmin = f
                     <Flag size={10} />
                     {task.priority}
                 </span>
-                {!done && (() => {
-                    const sm = STATUS_META[task.status];
-                    const StatusIcon = sm?.Icon;
-                    return (
-                        <span className={`inline-flex items-center gap-1 text-[0.68rem] font-semibold px-2 py-0.5 rounded-full ${sm?.cls ?? ""}`}>
-                            {StatusIcon && <StatusIcon size={10} />}
-                            {task.status}
-                        </span>
-                    );
-                })()}
+                {!done &&
+                    (() => {
+                        const sm = STATUS_META[task.status];
+                        const StatusIcon = sm?.Icon;
+                        return (
+                            <span
+                                className={`inline-flex items-center gap-1 text-[0.68rem] font-semibold px-2 py-0.5 rounded-full ${sm?.cls ?? ""}`}
+                            >
+                                {StatusIcon && <StatusIcon size={10} />}
+                                {task.status}
+                            </span>
+                        );
+                    })()}
             </div>
 
             {/* Row 2: title + description */}
@@ -76,7 +106,9 @@ export default function TaskCard({ task, onStatus, onEdit, onDelete, isAdmin = f
                 >
                     {done && <CheckCircle2 size={10} className="text-white" />}
                 </button>
-                <p className={`font-bold text-base leading-snug ${done ? "line-through text-text-muted" : "text-text-primary"}`}>
+                <p
+                    className={`font-bold text-base leading-snug ${done ? "line-through text-text-muted" : "text-text-primary"}`}
+                >
                     {task.title}
                 </p>
             </div>
@@ -130,7 +162,10 @@ export default function TaskCard({ task, onStatus, onEdit, onDelete, isAdmin = f
                                 )}
                             </div>
                             <span className="text-xs font-medium text-text-primary truncate">
-                                {members.slice(0, 2).map((m) => m.name).join(", ")}
+                                {members
+                                    .slice(0, 2)
+                                    .map((m) => m.name)
+                                    .join(", ")}
                                 {members.length > 2 && (
                                     <button
                                         onClick={() => setShowMembers(true)}
@@ -210,7 +245,10 @@ export default function TaskCard({ task, onStatus, onEdit, onDelete, isAdmin = f
                 <Modal.Body>
                     <ul className="space-y-2">
                         {members.map((m) => (
-                            <li key={m._id} className="flex items-center gap-3 px-3 py-2.5 rounded-xl border border-border bg-surface">
+                            <li
+                                key={m._id}
+                                className="flex items-center gap-3 px-3 py-2.5 rounded-xl border border-border bg-surface"
+                            >
                                 <span
                                     className="w-8 h-8 rounded-xl flex items-center justify-center text-xs font-bold text-white shrink-0"
                                     style={{ background: t.c1 }}
@@ -218,8 +256,14 @@ export default function TaskCard({ task, onStatus, onEdit, onDelete, isAdmin = f
                                     {initials(m.name)}
                                 </span>
                                 <div className="min-w-0 flex-1">
-                                    <p className="text-sm font-medium text-text-primary truncate">{m.name}</p>
-                                    {m.position && <p className="text-xs text-text-muted truncate">{m.position}</p>}
+                                    <p className="text-sm font-medium text-text-primary truncate">
+                                        {m.name}
+                                    </p>
+                                    {m.position && (
+                                        <p className="text-xs text-text-muted truncate">
+                                            {m.position}
+                                        </p>
+                                    )}
                                 </div>
                             </li>
                         ))}
@@ -259,10 +303,20 @@ export default function TaskCard({ task, onStatus, onEdit, onDelete, isAdmin = f
                                                 {r.title || r.fileName || r.url}
                                             </p>
                                             <div className="flex items-center gap-2 mt-0.5">
-                                                {r.type && <span className="text-[0.65rem] text-text-muted capitalize">{r.type}</span>}
-                                                {r.category && <span className="text-[0.65rem] text-text-muted">· {r.category}</span>}
+                                                {r.type && (
+                                                    <span className="text-[0.65rem] text-text-muted capitalize">
+                                                        {r.type}
+                                                    </span>
+                                                )}
+                                                {r.category && (
+                                                    <span className="text-[0.65rem] text-text-muted">
+                                                        · {r.category}
+                                                    </span>
+                                                )}
                                                 {r.source === "upload" && r.size > 0 && (
-                                                    <span className="text-[0.65rem] text-text-muted">· {formatSize(r.size)}</span>
+                                                    <span className="text-[0.65rem] text-text-muted">
+                                                        · {formatSize(r.size)}
+                                                    </span>
                                                 )}
                                             </div>
                                         </div>

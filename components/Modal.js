@@ -19,7 +19,9 @@ const sizeClasses = {
 function ModalRoot({ isOpen, onClose, size = "2xl", children, showBackdrop = true }) {
     const { isVisible, backdropClass, contentClass } = useModalAnimation(isOpen);
     const [mounted, setMounted] = useState(false);
-    useEffect(() => { setMounted(true); }, []);
+    useEffect(() => {
+        setMounted(true);
+    }, []);
 
     if (!isVisible || !mounted) return null;
 

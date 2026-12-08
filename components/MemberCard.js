@@ -1,18 +1,27 @@
 "use client";
 
 import { useState } from "react";
-import { Pencil, Trash2, Mail, ClipboardList, FolderKanban, ShieldCheck, Copy, Check } from "lucide-react";
+import {
+    Pencil,
+    Trash2,
+    Mail,
+    ClipboardList,
+    FolderKanban,
+    ShieldCheck,
+    Copy,
+    Check,
+} from "lucide-react";
 import { initials } from "@/lib/helpers";
 import Modal from "@/components/Modal";
 
 // Maps each position to project design tokens — no arbitrary hex.
 const POSITION_META = {
-    intern:    { label: "Intern",     color: "#f59e0b", bg: "#fffbeb", text: "#92400e" }, // amber
-    frontend:  { label: "Frontend",   color: "#4f46e5", bg: "#eef2ff", text: "#3730a3" }, // indigo/primary
-    backend:   { label: "Backend",    color: "#0d9488", bg: "#e6fffa", text: "#134e4a" }, // teal
+    intern: { label: "Intern", color: "#f59e0b", bg: "#fffbeb", text: "#92400e" }, // amber
+    frontend: { label: "Frontend", color: "#4f46e5", bg: "#eef2ff", text: "#3730a3" }, // indigo/primary
+    backend: { label: "Backend", color: "#0d9488", bg: "#e6fffa", text: "#134e4a" }, // teal
     fullStack: { label: "Full Stack", color: "#3b82f6", bg: "#eff6ff", text: "#1e40af" }, // blue
 };
-const DEFAULT_META  = { label: "Member",   color: "#4f46e5", bg: "#eef2ff", text: "#3730a3" };
+const DEFAULT_META = { label: "Member", color: "#4f46e5", bg: "#eef2ff", text: "#3730a3" };
 const INACTIVE_META = { label: "Inactive", color: "#98a2b3", bg: "#f5f6fa", text: "#667085" };
 
 const MAX_TAGS = 3;
@@ -29,12 +38,10 @@ export default function MemberCard({ member, tasks = [], isAdmin, onEdit, onDele
 
     const inactive = member.isActive === false;
     const projects = member.projects || [];
-    const meta     = inactive
-        ? INACTIVE_META
-        : (POSITION_META[member.position] ?? DEFAULT_META);
+    const meta = inactive ? INACTIVE_META : (POSITION_META[member.position] ?? DEFAULT_META);
 
     const visibleProjects = projects.slice(0, MAX_TAGS);
-    const overflow        = projects.length - MAX_TAGS;
+    const overflow = projects.length - MAX_TAGS;
 
     return (
         <div
@@ -48,7 +55,6 @@ export default function MemberCard({ member, tasks = [], isAdmin, onEdit, onDele
             />
 
             <div className="pl-5 pr-3 pt-3 pb-3">
-
                 {/* ── Avatar + name row ── */}
                 <div className="flex items-center gap-2.5 mb-2">
                     {/* avatar */}
@@ -66,18 +72,28 @@ export default function MemberCard({ member, tasks = [], isAdmin, onEdit, onDele
                         </p>
                         {member.workingEmail && (
                             <div className="flex items-center gap-1 min-w-0">
-                                <Mail size={10} className="shrink-0" style={{ color: meta.color }} />
-                                <span className="text-[0.65rem] text-text-muted truncate">{member.workingEmail}</span>
+                                <Mail
+                                    size={10}
+                                    className="shrink-0"
+                                    style={{ color: meta.color }}
+                                />
+                                <span className="text-[0.65rem] text-text-muted truncate">
+                                    {member.workingEmail}
+                                </span>
                                 {isAdmin && (
                                     <button
                                         onClick={copyEmail}
                                         title={copied ? "Copied!" : "Copy email"}
                                         className="shrink-0 opacity-0 group-hover:opacity-100 transition-all ml-0.5"
                                     >
-                                        {copied
-                                            ? <Check size={10} className="text-teal" />
-                                            : <Copy size={10} className="text-text-muted hover:text-text-primary transition-colors" />
-                                        }
+                                        {copied ? (
+                                            <Check size={10} className="text-teal" />
+                                        ) : (
+                                            <Copy
+                                                size={10}
+                                                className="text-text-muted hover:text-text-primary transition-colors"
+                                            />
+                                        )}
                                     </button>
                                 )}
                             </div>
@@ -140,23 +156,25 @@ export default function MemberCard({ member, tasks = [], isAdmin, onEdit, onDele
                     <span className="flex items-center gap-1">
                         <FolderKanban size={11} style={{ color: meta.color }} />
                         <span className="font-semibold text-text-primary">{projects.length}</span>
-                        <span className="text-text-muted">project{projects.length !== 1 ? "s" : ""}</span>
+                        <span className="text-text-muted">
+                            project{projects.length !== 1 ? "s" : ""}
+                        </span>
                     </span>
                 </div>
 
                 {/* ── Project tags ── */}
                 <div className="flex flex-wrap gap-1">
                     {visibleProjects.map((p) => {
-                        const id   = p?._id ?? p;
+                        const id = p?._id ?? p;
                         const name = p?.name ?? p;
                         return (
                             <span
                                 key={id}
                                 className="text-xs px-2.5 py-1 rounded-full border font-medium"
                                 style={{
-                                    color:       meta.color,
+                                    color: meta.color,
                                     borderColor: `${meta.color}30`,
-                                    background:  meta.bg,
+                                    background: meta.bg,
                                 }}
                             >
                                 {name}
@@ -169,9 +187,9 @@ export default function MemberCard({ member, tasks = [], isAdmin, onEdit, onDele
                             onClick={() => setShowProjects(true)}
                             className="text-xs px-2.5 py-1 rounded-full border font-semibold transition-opacity hover:opacity-70"
                             style={{
-                                color:       meta.color,
+                                color: meta.color,
                                 borderColor: `${meta.color}30`,
-                                background:  meta.bg,
+                                background: meta.bg,
                             }}
                         >
                             +{overflow} more
@@ -197,7 +215,7 @@ export default function MemberCard({ member, tasks = [], isAdmin, onEdit, onDele
                     {projects.length ? (
                         <ul className="space-y-2">
                             {projects.map((p) => {
-                                const id   = p?._id ?? p;
+                                const id = p?._id ?? p;
                                 const name = p?.name ?? p;
                                 return (
                                     <li
@@ -208,13 +226,17 @@ export default function MemberCard({ member, tasks = [], isAdmin, onEdit, onDele
                                             className="w-2 h-2 rounded-full shrink-0"
                                             style={{ background: meta.color }}
                                         />
-                                        <span className="text-sm text-text-primary font-medium">{name}</span>
+                                        <span className="text-sm text-text-primary font-medium">
+                                            {name}
+                                        </span>
                                     </li>
                                 );
                             })}
                         </ul>
                     ) : (
-                        <p className="text-sm text-text-muted text-center py-6">No projects assigned.</p>
+                        <p className="text-sm text-text-muted text-center py-6">
+                            No projects assigned.
+                        </p>
                     )}
                 </Modal.Body>
             </Modal>

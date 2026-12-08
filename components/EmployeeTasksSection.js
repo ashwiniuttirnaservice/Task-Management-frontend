@@ -141,12 +141,17 @@ export default function EmployeeTasksSection({ initialTasks = [] }) {
                             </button>
                         )}
                     </div>
-
                 </div>
 
                 {search && (
                     <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                        <FilterChip label={`"${search}"`} onRemove={() => { setSearch(""); setDebouncedSearch(""); }} />
+                        <FilterChip
+                            label={`"${search}"`}
+                            onRemove={() => {
+                                setSearch("");
+                                setDebouncedSearch("");
+                            }}
+                        />
                     </div>
                 )}
             </div>
@@ -154,16 +159,25 @@ export default function EmployeeTasksSection({ initialTasks = [] }) {
             {/* ── Status + Priority strips ─────────────────────────────────── */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <div className="flex gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none]">
-                    <span className="text-[11px] font-medium text-text-muted self-center shrink-0">Status</span>
-                    <button type="button" onClick={() => setFilterStatus([])}
-                        className={`inline-flex items-center gap-1.5 whitespace-nowrap px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all shrink-0 ${filterStatus.length === 0 ? "bg-text-primary text-surface border-text-primary" : "bg-surface border-border text-text-secondary hover:bg-border/40"}`}>
+                    <span className="text-[11px] font-medium text-text-muted self-center shrink-0">
+                        Status
+                    </span>
+                    <button
+                        type="button"
+                        onClick={() => setFilterStatus([])}
+                        className={`inline-flex items-center gap-1.5 whitespace-nowrap px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all shrink-0 ${filterStatus.length === 0 ? "bg-text-primary text-surface border-text-primary" : "bg-surface border-border text-text-secondary hover:bg-border/40"}`}
+                    >
                         All
                     </button>
                     {Object.entries(STATUS_META).map(([status, { cls, Icon }]) => {
                         const active = filterStatus.length === 1 && filterStatus[0] === status;
                         return (
-                            <button key={status} type="button" onClick={() => setFilterStatus(active ? [] : [status])}
-                                className={`inline-flex items-center gap-1.5 whitespace-nowrap px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all shrink-0 ${active ? `${cls} border-current` : "bg-surface border-border text-text-secondary hover:bg-border/40"}`}>
+                            <button
+                                key={status}
+                                type="button"
+                                onClick={() => setFilterStatus(active ? [] : [status])}
+                                className={`inline-flex items-center gap-1.5 whitespace-nowrap px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all shrink-0 ${active ? `${cls} border-current` : "bg-surface border-border text-text-secondary hover:bg-border/40"}`}
+                            >
                                 <Icon size={12} />
                                 {status}
                             </button>
@@ -171,16 +185,25 @@ export default function EmployeeTasksSection({ initialTasks = [] }) {
                     })}
                 </div>
                 <div className="flex gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none]">
-                    <span className="text-[11px] font-medium text-text-muted self-center shrink-0">Priority</span>
-                    <button type="button" onClick={() => setFilterPriority([])}
-                        className={`inline-flex items-center gap-1.5 whitespace-nowrap px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all shrink-0 ${filterPriority.length === 0 ? "bg-text-primary text-surface border-text-primary" : "bg-surface border-border text-text-secondary hover:bg-border/40"}`}>
+                    <span className="text-[11px] font-medium text-text-muted self-center shrink-0">
+                        Priority
+                    </span>
+                    <button
+                        type="button"
+                        onClick={() => setFilterPriority([])}
+                        className={`inline-flex items-center gap-1.5 whitespace-nowrap px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all shrink-0 ${filterPriority.length === 0 ? "bg-text-primary text-surface border-text-primary" : "bg-surface border-border text-text-secondary hover:bg-border/40"}`}
+                    >
                         All
                     </button>
                     {["High", "Medium", "Low"].map((p) => {
                         const active = filterPriority.length === 1 && filterPriority[0] === p;
                         return (
-                            <button key={p} type="button" onClick={() => setFilterPriority(active ? [] : [p])}
-                                className={`inline-flex items-center gap-1.5 whitespace-nowrap px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all shrink-0 ${active ? `${PRIORITY_CLS[p]}` : "bg-surface border-border text-text-secondary hover:bg-border/40"}`}>
+                            <button
+                                key={p}
+                                type="button"
+                                onClick={() => setFilterPriority(active ? [] : [p])}
+                                className={`inline-flex items-center gap-1.5 whitespace-nowrap px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all shrink-0 ${active ? `${PRIORITY_CLS[p]}` : "bg-surface border-border text-text-secondary hover:bg-border/40"}`}
+                            >
                                 <Flag size={11} />
                                 {p}
                             </button>
@@ -196,7 +219,9 @@ export default function EmployeeTasksSection({ initialTasks = [] }) {
                     onChange={setActiveTab}
                     counts={{
                         all: tasks.length,
-                        ...Object.fromEntries(Object.entries(grouped).map(([k, v]) => [k, v.length])),
+                        ...Object.fromEntries(
+                            Object.entries(grouped).map(([k, v]) => [k, v.length])
+                        ),
                     }}
                 />
                 {!isFetching && activeList.length > taskPageSize && (

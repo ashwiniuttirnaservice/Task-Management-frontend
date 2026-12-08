@@ -105,10 +105,14 @@ export default function TeamModal() {
     });
 
     const nameChoiceRef = useRef(nameChoice);
-    useEffect(() => { nameChoiceRef.current = nameChoice; }, [nameChoice]);
+    useEffect(() => {
+        nameChoiceRef.current = nameChoice;
+    }, [nameChoice]);
 
     const clearDraft = () => {
-        try { localStorage.removeItem(DRAFT_KEY); } catch {}
+        try {
+            localStorage.removeItem(DRAFT_KEY);
+        } catch {}
     };
 
     // subscribe to field changes and auto-save draft (add mode only)

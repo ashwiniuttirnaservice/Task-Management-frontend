@@ -7,16 +7,7 @@ import { deleteMember } from "@/actions/teamActions";
 import { confirmDelete } from "@/lib/confirm";
 import MemberCard from "@/components/MemberCard";
 import Pagination from "@/components/Pagination";
-import {
-    UserPlus,
-    Search,
-    X,
-    XCircle,
-    Users,
-    UserCheck,
-    UserX,
-    ShieldCheck,
-} from "lucide-react";
+import { UserPlus, Search, X, XCircle, Users, UserCheck, UserX, ShieldCheck } from "lucide-react";
 
 const ALL = "all";
 
@@ -98,7 +89,9 @@ export default function TeamSection({ initialTeam = [], initialTasks = [], initi
     }, [initialTeam, tab, search, filterRole, filterPosition]);
 
     // reset to page 1 whenever filters or tab change
-    useEffect(() => { setPage(1); }, [tab, search, filterRole, filterPosition]);
+    useEffect(() => {
+        setPage(1);
+    }, [tab, search, filterRole, filterPosition]);
 
     const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
     useEffect(() => {
@@ -137,16 +130,42 @@ export default function TeamSection({ initialTeam = [], initialTasks = [], initi
                         <h2 className="text-base font-semibold text-text-primary font-display leading-tight">
                             Team Members &amp; Assigned Projects
                         </h2>
-                        <span className="text-xs text-text-muted">Reference list used across the dashboard</span>
+                        <span className="text-xs text-text-muted">
+                            Reference list used across the dashboard
+                        </span>
                     </div>
 
                     <div className="flex items-center gap-2 flex-wrap">
                         {/* Inline stats */}
                         <div className="flex items-center gap-1.5">
-                            <Stat Icon={Users}       label="Total"    value={initialTeam.length} a="#4f46e5" b="#8b5cf6" />
-                            <Stat Icon={UserCheck}   label="Active"   value={activeCount}        a="#0d9488" b="#34d399" />
-                            <Stat Icon={UserX}       label="Inactive" value={inactiveCount}      a="#64748b" b="#94a3b8" />
-                            <Stat Icon={ShieldCheck} label="Admins"   value={adminCount}         a="#d97706" b="#fbbf24" />
+                            <Stat
+                                Icon={Users}
+                                label="Total"
+                                value={initialTeam.length}
+                                a="#4f46e5"
+                                b="#8b5cf6"
+                            />
+                            <Stat
+                                Icon={UserCheck}
+                                label="Active"
+                                value={activeCount}
+                                a="#0d9488"
+                                b="#34d399"
+                            />
+                            <Stat
+                                Icon={UserX}
+                                label="Inactive"
+                                value={inactiveCount}
+                                a="#64748b"
+                                b="#94a3b8"
+                            />
+                            <Stat
+                                Icon={ShieldCheck}
+                                label="Admins"
+                                value={adminCount}
+                                a="#d97706"
+                                b="#fbbf24"
+                            />
                         </div>
 
                         {isAdmin && (

@@ -36,31 +36,34 @@ export default function StatusModal() {
             />
             <Modal.Body>
                 {/* Task preview */}
-                {statusModalTask && (() => {
-                    const sm = STATUS_META[statusModalTask.status];
-                    const StatusIcon = sm?.Icon;
-                    return (
-                        <div className="mb-4 px-3 py-2.5 rounded-xl border border-border bg-surface">
-                            <p className="text-sm font-bold text-text-primary leading-snug mb-1.5">
-                                {statusModalTask.title}
-                            </p>
-                            <div className="flex flex-wrap items-center gap-1.5">
-                                {sm && (
-                                    <span className={`inline-flex items-center gap-1 text-[0.68rem] font-semibold px-2 py-0.5 rounded-full ${sm.cls}`}>
-                                        {StatusIcon && <StatusIcon size={10} />}
-                                        {statusModalTask.status}
-                                    </span>
-                                )}
-                                {statusModalTask.projectName && (
-                                    <span className="inline-flex items-center gap-1 text-[0.68rem] text-text-secondary px-2 py-0.5 rounded-full bg-border">
-                                        <FolderOpen size={10} />
-                                        {statusModalTask.projectName}
-                                    </span>
-                                )}
+                {statusModalTask &&
+                    (() => {
+                        const sm = STATUS_META[statusModalTask.status];
+                        const StatusIcon = sm?.Icon;
+                        return (
+                            <div className="mb-4 px-3 py-2.5 rounded-xl border border-border bg-surface">
+                                <p className="text-sm font-bold text-text-primary leading-snug mb-1.5">
+                                    {statusModalTask.title}
+                                </p>
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                    {sm && (
+                                        <span
+                                            className={`inline-flex items-center gap-1 text-[0.68rem] font-semibold px-2 py-0.5 rounded-full ${sm.cls}`}
+                                        >
+                                            {StatusIcon && <StatusIcon size={10} />}
+                                            {statusModalTask.status}
+                                        </span>
+                                    )}
+                                    {statusModalTask.projectName && (
+                                        <span className="inline-flex items-center gap-1 text-[0.68rem] text-text-secondary px-2 py-0.5 rounded-full bg-border">
+                                            <FolderOpen size={10} />
+                                            {statusModalTask.projectName}
+                                        </span>
+                                    )}
+                                </div>
                             </div>
-                        </div>
-                    );
-                })()}
+                        );
+                    })()}
 
                 <label className="block text-xs font-semibold text-text-secondary mb-2">
                     New Status

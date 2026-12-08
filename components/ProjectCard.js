@@ -21,27 +21,57 @@ import { initials } from "@/lib/helpers";
 
 // Maps status to project design tokens
 const THEME = {
-    planning:  { color: "#3b82f6", bg: "#eff6ff", text: "#1e40af", border: "rgba(59,130,246,0.2)",  box: "rgba(59,130,246,0.07)"  },
-    active:    { color: "#0d9488", bg: "#e6fffa", text: "#134e4a", border: "rgba(13,148,136,0.2)",  box: "rgba(13,148,136,0.07)"  },
-    onHold:    { color: "#f59e0b", bg: "#fffbeb", text: "#92400e", border: "rgba(245,158,11,0.2)",  box: "rgba(245,158,11,0.07)"  },
-    completed: { color: "#64748b", bg: "#f5f6fa", text: "#334155", border: "rgba(100,116,139,0.2)", box: "rgba(100,116,139,0.07)" },
+    planning: {
+        color: "#3b82f6",
+        bg: "#eff6ff",
+        text: "#1e40af",
+        border: "rgba(59,130,246,0.2)",
+        box: "rgba(59,130,246,0.07)",
+    },
+    active: {
+        color: "#0d9488",
+        bg: "#e6fffa",
+        text: "#134e4a",
+        border: "rgba(13,148,136,0.2)",
+        box: "rgba(13,148,136,0.07)",
+    },
+    onHold: {
+        color: "#f59e0b",
+        bg: "#fffbeb",
+        text: "#92400e",
+        border: "rgba(245,158,11,0.2)",
+        box: "rgba(245,158,11,0.07)",
+    },
+    completed: {
+        color: "#64748b",
+        bg: "#f5f6fa",
+        text: "#334155",
+        border: "rgba(100,116,139,0.2)",
+        box: "rgba(100,116,139,0.07)",
+    },
 };
 
 const fmtDate = (d) =>
-    d ? new Date(d).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : null;
+    d
+        ? new Date(d).toLocaleDateString("en-GB", {
+              day: "2-digit",
+              month: "short",
+              year: "numeric",
+          })
+        : null;
 
 export default function ProjectCard({ project, isAdmin, onEdit, onDelete }) {
     const [showResources, setShowResources] = useState(false);
     const [showMembers, setShowMembers] = useState(false);
 
     const statusKey = STATUS_STYLES[project.status] ? project.status : "planning";
-    const st        = STATUS_STYLES[statusKey];
-    const t         = THEME[statusKey];
+    const st = STATUS_STYLES[statusKey];
+    const t = THEME[statusKey];
     const resources = project.resources ?? [];
-    const members   = (project.members ?? []).filter(Boolean);
+    const members = (project.members ?? []).filter(Boolean);
 
     const startDate = fmtDate(project.startDate);
-    const endDate   = fmtDate(project.endDate);
+    const endDate = fmtDate(project.endDate);
 
     return (
         <div
@@ -114,20 +144,31 @@ export default function ProjectCard({ project, isAdmin, onEdit, onDelete }) {
                         <CalendarDays size={11} style={{ color: t.color }} />
                         <span className="text-text-muted">
                             {startDate ?? "—"}
-                            {endDate ? <> <ArrowRight size={9} className="inline mx-0.5" /> {endDate}</> : " · Ongoing"}
+                            {endDate ? (
+                                <>
+                                    {" "}
+                                    <ArrowRight size={9} className="inline mx-0.5" /> {endDate}
+                                </>
+                            ) : (
+                                " · Ongoing"
+                            )}
                         </span>
                     </span>
                     <span className="w-px h-3 bg-border shrink-0" />
                     <span className="flex items-center gap-1">
                         <Users size={11} style={{ color: t.color }} />
                         <span className="font-semibold text-text-primary">{members.length}</span>
-                        <span className="text-text-muted">member{members.length !== 1 ? "s" : ""}</span>
+                        <span className="text-text-muted">
+                            member{members.length !== 1 ? "s" : ""}
+                        </span>
                     </span>
                     <span className="w-px h-3 bg-border shrink-0" />
                     <span className="flex items-center gap-1">
                         <Paperclip size={11} style={{ color: t.color }} />
                         <span className="font-semibold text-text-primary">{resources.length}</span>
-                        <span className="text-text-muted">resource{resources.length !== 1 ? "s" : ""}</span>
+                        <span className="text-text-muted">
+                            resource{resources.length !== 1 ? "s" : ""}
+                        </span>
                     </span>
                 </div>
 
@@ -137,7 +178,7 @@ export default function ProjectCard({ project, isAdmin, onEdit, onDelete }) {
                         <div className="flex -space-x-2 shrink-0">
                             {members.slice(0, 6).map((m) => {
                                 const name = typeof m === "string" ? "?" : m.name;
-                                const id   = typeof m === "string" ? m : m._id;
+                                const id = typeof m === "string" ? m : m._id;
                                 return (
                                     <span
                                         key={id}
@@ -156,7 +197,10 @@ export default function ProjectCard({ project, isAdmin, onEdit, onDelete }) {
                             )}
                         </div>
                         <span className="text-xs text-text-secondary truncate">
-                            {members.slice(0, 2).map((m) => (typeof m === "string" ? "?" : m.name)).join(", ")}
+                            {members
+                                .slice(0, 2)
+                                .map((m) => (typeof m === "string" ? "?" : m.name))
+                                .join(", ")}
                             {members.length > 2 && (
                                 <button
                                     onClick={() => setShowMembers(true)}
@@ -173,7 +217,9 @@ export default function ProjectCard({ project, isAdmin, onEdit, onDelete }) {
                 {/* ── Row 5: resources trigger ── */}
                 <div className="mb-3">
                     {resources.length === 0 ? (
-                        <span className="text-xs text-text-muted italic">No resources attached</span>
+                        <span className="text-xs text-text-muted italic">
+                            No resources attached
+                        </span>
                     ) : (
                         <button
                             type="button"
@@ -205,10 +251,10 @@ export default function ProjectCard({ project, isAdmin, onEdit, onDelete }) {
                 <Modal.Body>
                     <ul className="space-y-2">
                         {members.map((m) => {
-                            const name  = typeof m === "string" ? "?" : m.name;
+                            const name = typeof m === "string" ? "?" : m.name;
                             const email = typeof m === "string" ? null : m.workingEmail;
-                            const role  = typeof m === "string" ? null : m.role;
-                            const id    = typeof m === "string" ? m : m._id;
+                            const role = typeof m === "string" ? null : m.role;
+                            const id = typeof m === "string" ? m : m._id;
                             return (
                                 <li
                                     key={id}
@@ -222,7 +268,9 @@ export default function ProjectCard({ project, isAdmin, onEdit, onDelete }) {
                                     </span>
                                     <div className="min-w-0 flex-1">
                                         <div className="flex items-center gap-1.5 flex-wrap">
-                                            <span className="text-sm font-medium text-text-primary truncate">{name}</span>
+                                            <span className="text-sm font-medium text-text-primary truncate">
+                                                {name}
+                                            </span>
                                             {role === "admin" && (
                                                 <span className="inline-flex items-center gap-0.5 text-[0.6rem] font-semibold px-1.5 py-0.5 rounded-full bg-amber-light text-amber">
                                                     <ShieldCheck size={8} /> Admin
@@ -232,7 +280,9 @@ export default function ProjectCard({ project, isAdmin, onEdit, onDelete }) {
                                         {email && (
                                             <div className="flex items-center gap-1 mt-0.5">
                                                 <Mail size={10} style={{ color: t.color }} />
-                                                <span className="text-xs text-text-muted truncate">{email}</span>
+                                                <span className="text-xs text-text-muted truncate">
+                                                    {email}
+                                                </span>
                                             </div>
                                         )}
                                     </div>
@@ -276,13 +326,19 @@ export default function ProjectCard({ project, isAdmin, onEdit, onDelete }) {
                                             </p>
                                             <div className="flex items-center gap-2 mt-0.5">
                                                 {r.type && (
-                                                    <span className="text-[0.65rem] text-text-muted capitalize">{r.type}</span>
+                                                    <span className="text-[0.65rem] text-text-muted capitalize">
+                                                        {r.type}
+                                                    </span>
                                                 )}
                                                 {r.category && (
-                                                    <span className="text-[0.65rem] text-text-muted">· {r.category}</span>
+                                                    <span className="text-[0.65rem] text-text-muted">
+                                                        · {r.category}
+                                                    </span>
                                                 )}
                                                 {r.source === "upload" && r.size > 0 && (
-                                                    <span className="text-[0.65rem] text-text-muted">· {formatSize(r.size)}</span>
+                                                    <span className="text-[0.65rem] text-text-muted">
+                                                        · {formatSize(r.size)}
+                                                    </span>
                                                 )}
                                             </div>
                                         </div>
