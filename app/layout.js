@@ -1,4 +1,5 @@
 import "./globals.css";
+import "./modal.css";
 import { AppProvider } from "@/context/AppContext";
 
 export const metadata = {

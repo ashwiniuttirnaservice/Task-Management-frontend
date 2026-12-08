@@ -6,6 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useUI } from "@/context/UIContext";
 import { createMember, updateMember } from "@/actions/teamActions";
 import { memberSchema } from "@/lib/schemas";
+import { useModalAnimation } from "@/hooks/useModalAnimation";
 import {
     Pencil,
     UserPlus,
@@ -67,6 +68,8 @@ export default function TeamModal() {
         projectListForModal = [],
         showToast,
     } = useUI();
+
+    const { isVisible, backdropClass, contentClass } = useModalAnimation(teamModalOpen);
 
     const [serverError, setServerError] = useState(null);
     const [isPending, startTransition] = useTransition();
@@ -146,7 +149,7 @@ export default function TeamModal() {
         return () => document.removeEventListener("mousedown", handler);
     }, [dropdownOpen]);
 
-    if (!teamModalOpen) return null;
+    if (!isVisible) return null;
 
     function handleNameChoice(value) {
         setNameChoice(value);
@@ -190,7 +193,7 @@ export default function TeamModal() {
     return (
         <>
             <div
-                className="fixed inset-0 z-[1040] bg-black/50 backdrop-blur-[2px]"
+                className={`fixed inset-0 z-[1040] bg-black/50 backdrop-blur-[2px] ${backdropClass}`}
                 onClick={isPending ? undefined : closeTeamModal}
             />
 
@@ -202,7 +205,7 @@ export default function TeamModal() {
                 }}
             >
                 <div
-                    className="bg-surface rounded-3xl shadow-lg w-full max-w-2xl border border-border max-h-[90vh] flex flex-col overflow-hidden"
+                    className={`bg-surface rounded-3xl shadow-lg w-full max-w-2xl border border-border max-h-[90vh] flex flex-col overflow-hidden ${contentClass}`}
                     onMouseDown={(e) => e.stopPropagation()}
                 >
                     <form
