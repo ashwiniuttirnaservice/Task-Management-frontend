@@ -104,22 +104,37 @@ export default function TeamModal() {
         defaultValues: BLANK_MEMBER,
     });
 
-    // skip saving on the render immediately after a restore/reset
-    const skipNextSave = useRef(false);
+    const nameChoiceRef = useRef(nameChoice);
+    useEffect(() => { nameChoiceRef.current = nameChoice; }, [nameChoice]);
 
     const clearDraft = () => {
         try { localStorage.removeItem(DRAFT_KEY); } catch {}
     };
 
-    // watch all fields and auto-save draft (add mode only)
-    const watchedValues = watch();
+    // subscribe to field changes and auto-save draft (add mode only)
+    // using watch(callback) so it only fires on actual user input, not on every render
     useEffect(() => {
         if (editingMember || !teamModalOpen) return;
-        if (skipNextSave.current) { skipNextSave.current = false; return; }
+        const { unsubscribe } = watch((values) => {
+            try {
+                localStorage.setItem(
+                    DRAFT_KEY,
+                    JSON.stringify({ values, nameChoice: nameChoiceRef.current })
+                );
+            } catch {}
+        });
+        return unsubscribe;
+    }, [editingMember, teamModalOpen, watch]);
+
+    // also save when nameChoice changes (it's not a form field)
+    useEffect(() => {
+        if (editingMember || !teamModalOpen) return;
         try {
-            localStorage.setItem(DRAFT_KEY, JSON.stringify({ values: watchedValues, nameChoice }));
+            const raw = localStorage.getItem(DRAFT_KEY);
+            const existing = raw ? JSON.parse(raw) : {};
+            localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...existing, nameChoice }));
         } catch {}
-    }, [watchedValues, nameChoice, editingMember, teamModalOpen]);
+    }, [nameChoice, editingMember, teamModalOpen]);
 
     const existingNames = useMemo(
         () =>
@@ -164,13 +179,11 @@ export default function TeamModal() {
                 const raw = localStorage.getItem(DRAFT_KEY);
                 if (raw) {
                     const { values, nameChoice: savedChoice } = JSON.parse(raw);
-                    skipNextSave.current = true;
                     setNameChoice(savedChoice ?? NEW_VALUE);
                     reset(values);
                     return;
                 }
             } catch {}
-            skipNextSave.current = true;
             setNameChoice(NEW_VALUE);
             reset(BLANK_MEMBER);
         }
