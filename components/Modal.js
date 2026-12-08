@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { useModalAnimation } from "@/hooks/useModalAnimation";
 import { X } from "lucide-react";
 
@@ -16,10 +18,12 @@ const sizeClasses = {
 
 function ModalRoot({ isOpen, onClose, size = "2xl", children, showBackdrop = true }) {
     const { isVisible, backdropClass, contentClass } = useModalAnimation(isOpen);
+    const [mounted, setMounted] = useState(false);
+    useEffect(() => { setMounted(true); }, []);
 
-    if (!isVisible) return null;
+    if (!isVisible || !mounted) return null;
 
-    return (
+    return createPortal(
         <>
             {showBackdrop && (
                 <div
@@ -54,7 +58,8 @@ function ModalRoot({ isOpen, onClose, size = "2xl", children, showBackdrop = tru
                     </div>
                 </div>
             </div>
-        </>
+        </>,
+        document.body
     );
 }
 
