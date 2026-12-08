@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useMemo, useTransition, useRef } from "react";
+import { useEffect, useState, useMemo, useTransition, useRef, useCallback } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useUI } from "@/context/UIContext";
@@ -20,7 +20,10 @@ import {
     Briefcase,
     Phone,
     FolderOpen,
+    RotateCcw,
 } from "lucide-react";
+
+const DRAFT_KEY = "teamModal_draft";
 
 const NEW_VALUE = "__new__";
 const ROLE_OPTIONS = ["employee", "admin"];
@@ -76,28 +79,52 @@ export default function TeamModal() {
     const [projSearch, setProjSearch] = useState("");
     const dropdownRef = useRef(null);
 
+    const BLANK = {
+        name: "",
+        workingEmail: "",
+        personalEmail: "",
+        contactNumber: "",
+        alternateNumber: "",
+        role: "employee",
+        position: "intern",
+        projects: [],
+        isActive: true,
+        password: "",
+    };
+
     const {
         register,
         handleSubmit,
         control,
         setValue,
         reset,
+        watch,
         formState: { errors, isDirty },
     } = useForm({
         resolver: zodResolver(memberSchema),
-        defaultValues: {
-            name: "",
-            workingEmail: "",
-            personalEmail: "",
-            contactNumber: "",
-            alternateNumber: "",
-            role: "employee",
-            position: "intern",
-            projects: [],
-            isActive: true,
-            password: "",
-        },
+        defaultValues: BLANK,
     });
+
+    // persist draft for add-only mode
+    const saveDraft = useCallback(
+        (values, choice) => {
+            if (editingMember) return;
+            try {
+                localStorage.setItem(DRAFT_KEY, JSON.stringify({ values, nameChoice: choice }));
+            } catch {}
+        },
+        [editingMember]
+    );
+
+    const clearDraft = () => {
+        try { localStorage.removeItem(DRAFT_KEY); } catch {}
+    };
+
+    // watch all fields and auto-save draft
+    const watchedValues = watch();
+    useEffect(() => {
+        if (!editingMember && teamModalOpen) saveDraft(watchedValues, nameChoice);
+    }, [watchedValues, nameChoice, editingMember, teamModalOpen, saveDraft]);
 
     const existingNames = useMemo(
         () =>
@@ -118,22 +145,38 @@ export default function TeamModal() {
 
     useEffect(() => {
         if (!teamModalOpen) return;
-        setNameChoice(NEW_VALUE);
         setDropdownOpen(false);
         setProjSearch("");
         setServerError(null);
-        reset({
-            name: editingMember?.name ?? "",
-            workingEmail: editingMember?.workingEmail ?? "",
-            personalEmail: editingMember?.personalEmail ?? "",
-            contactNumber: editingMember?.contactNumber ?? "",
-            alternateNumber: editingMember?.alternateNumber ?? "",
-            role: editingMember?.role ?? "employee",
-            position: editingMember?.position ?? "intern",
-            projects: selectedInitialIds,
-            isActive: editingMember?.isActive ?? true,
-            password: "",
-        });
+
+        if (editingMember) {
+            setNameChoice(NEW_VALUE);
+            reset({
+                name: editingMember.name ?? "",
+                workingEmail: editingMember.workingEmail ?? "",
+                personalEmail: editingMember.personalEmail ?? "",
+                contactNumber: editingMember.contactNumber ?? "",
+                alternateNumber: editingMember.alternateNumber ?? "",
+                role: editingMember.role ?? "employee",
+                position: editingMember.position ?? "intern",
+                projects: selectedInitialIds,
+                isActive: editingMember.isActive ?? true,
+                password: "",
+            });
+        } else {
+            // restore draft if one exists
+            try {
+                const raw = localStorage.getItem(DRAFT_KEY);
+                if (raw) {
+                    const { values, nameChoice: savedChoice } = JSON.parse(raw);
+                    setNameChoice(savedChoice ?? NEW_VALUE);
+                    reset(values);
+                    return;
+                }
+            } catch {}
+            setNameChoice(NEW_VALUE);
+            reset(BLANK);
+        }
     }, [teamModalOpen, editingMember, selectedInitialIds, reset]);
 
     // close dropdown on outside click
@@ -172,6 +215,7 @@ export default function TeamModal() {
                 : await createMember(payload);
             if (result.error) setServerError(result.error);
             else {
+                clearDraft();
                 showToast?.(editingMember ? "Member updated." : "Member added.");
                 closeTeamModal();
             }
@@ -515,6 +559,22 @@ export default function TeamModal() {
                     >
                         Cancel
                     </button>
+                    {!editingMember && (
+                        <button
+                            type="button"
+                            disabled={isPending}
+                            onClick={() => {
+                                clearDraft();
+                                setNameChoice(NEW_VALUE);
+                                reset(BLANK);
+                                setServerError(null);
+                            }}
+                            className="flex items-center gap-1.5 px-4 py-2 rounded-xl border border-border bg-surface text-text-secondary text-sm font-semibold hover:bg-border transition-colors disabled:opacity-50"
+                        >
+                            <RotateCcw size={13} />
+                            Reset Form
+                        </button>
+                    )}
                     <button
                         type="submit"
                         disabled={isPending || (!!editingMember && !isDirty)}
