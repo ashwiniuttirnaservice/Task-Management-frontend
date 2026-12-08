@@ -658,7 +658,6 @@ export default function ProjectsSection({ initialProjects = [], initialTeam = []
                     ))}
                 </div>
             )}
-
         </div>
     );
 }

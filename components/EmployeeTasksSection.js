@@ -117,10 +117,7 @@ export default function EmployeeTasksSection({ initialTasks = [] }) {
         if (taskPage > taskTotalPages) setTaskPage(taskTotalPages);
     }, [taskPage, taskTotalPages]);
 
-    const paginatedTasks = activeList.slice(
-        (taskPage - 1) * taskPageSize,
-        taskPage * taskPageSize
-    );
+    const paginatedTasks = activeList.slice((taskPage - 1) * taskPageSize, taskPage * taskPageSize);
 
     return (
         <section className="space-y-4">

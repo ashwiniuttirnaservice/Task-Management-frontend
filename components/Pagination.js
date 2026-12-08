@@ -2,12 +2,7 @@
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
-export default function Pagination({
-    page,
-    totalItems,
-    pageSize,
-    onPageChange,
-}) {
+export default function Pagination({ page, totalItems, pageSize, onPageChange }) {
     const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
     if (totalItems <= pageSize) return null;
 
@@ -21,9 +16,25 @@ export default function Pagination({
     } else if (safePage <= 4) {
         pages.push(1, 2, 3, 4, 5, "ellipsis-end", totalPages);
     } else if (safePage >= totalPages - 3) {
-        pages.push(1, "ellipsis-start", totalPages - 4, totalPages - 3, totalPages - 2, totalPages - 1, totalPages);
+        pages.push(
+            1,
+            "ellipsis-start",
+            totalPages - 4,
+            totalPages - 3,
+            totalPages - 2,
+            totalPages - 1,
+            totalPages
+        );
     } else {
-        pages.push(1, "ellipsis-start", safePage - 1, safePage, safePage + 1, "ellipsis-end", totalPages);
+        pages.push(
+            1,
+            "ellipsis-start",
+            safePage - 1,
+            safePage,
+            safePage + 1,
+            "ellipsis-end",
+            totalPages
+        );
     }
 
     return (
@@ -58,7 +69,10 @@ export default function Pagination({
                             {item}
                         </button>
                     ) : (
-                        <span key={item} className="w-8 h-8 flex items-center justify-center text-xs text-text-muted">
+                        <span
+                            key={item}
+                            className="w-8 h-8 flex items-center justify-center text-xs text-text-muted"
+                        >
                             ...
                         </span>
                     )

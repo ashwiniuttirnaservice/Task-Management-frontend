@@ -248,10 +248,7 @@ export default function TasksSection({
         if (taskPage > taskTotalPages) setTaskPage(taskTotalPages);
     }, [taskPage, taskTotalPages]);
 
-    const paginatedTasks = activeList.slice(
-        (taskPage - 1) * taskPageSize,
-        taskPage * taskPageSize
-    );
+    const paginatedTasks = activeList.slice((taskPage - 1) * taskPageSize, taskPage * taskPageSize);
 
     // ── actions ───────────────────────────────────────────────────────────
     async function handleDelete(task) {
