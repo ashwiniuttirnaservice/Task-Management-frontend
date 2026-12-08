@@ -3,7 +3,9 @@
 import { useState, useEffect, useTransition } from "react";
 import { useUI } from "@/context/UIContext";
 import { updateTaskStatus } from "@/actions/taskActions";
-import { RefreshCw, X } from "lucide-react";
+import { Modal } from "@/components/Modal";
+import { RefreshCw, FolderOpen } from "lucide-react";
+import { STATUS_META } from "@/lib/taskTheme";
 
 export default function StatusModal() {
     const { statusModalTask, setStatusModalTask, showToast } = useUI();
@@ -13,8 +15,6 @@ export default function StatusModal() {
     useEffect(() => {
         if (statusModalTask) setValue(statusModalTask.status);
     }, [statusModalTask]);
-
-    if (!statusModalTask) return null;
 
     function handleUpdate() {
         startTransition(async () => {
@@ -28,66 +28,82 @@ export default function StatusModal() {
     }
 
     return (
-        <>
-            {/* Backdrop */}
-            <div
-                className="fixed inset-0 bg-black/50 z-[1040]"
-                onClick={() => setStatusModalTask(null)}
+        <Modal isOpen={!!statusModalTask} onClose={() => setStatusModalTask(null)} size="md">
+            <Modal.Header
+                title="Update Status"
+                icon={RefreshCw}
+                onClose={() => setStatusModalTask(null)}
             />
+            <Modal.Body>
+                {/* Task preview */}
+                {statusModalTask && (() => {
+                    const sm = STATUS_META[statusModalTask.status];
+                    const StatusIcon = sm?.Icon;
+                    return (
+                        <div className="mb-4 px-3 py-2.5 rounded-xl border border-border bg-surface">
+                            <p className="text-sm font-bold text-text-primary leading-snug mb-1.5">
+                                {statusModalTask.title}
+                            </p>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                                {sm && (
+                                    <span className={`inline-flex items-center gap-1 text-[0.68rem] font-semibold px-2 py-0.5 rounded-full ${sm.cls}`}>
+                                        {StatusIcon && <StatusIcon size={10} />}
+                                        {statusModalTask.status}
+                                    </span>
+                                )}
+                                {statusModalTask.projectName && (
+                                    <span className="inline-flex items-center gap-1 text-[0.68rem] text-text-secondary px-2 py-0.5 rounded-full bg-border">
+                                        <FolderOpen size={10} />
+                                        {statusModalTask.projectName}
+                                    </span>
+                                )}
+                            </div>
+                        </div>
+                    );
+                })()}
 
-            {/* Dialog */}
-            <div className="fixed inset-0 z-[1050] flex items-center justify-center p-4">
-                <div className="bg-surface rounded-2xl shadow-lg w-full max-w-sm border border-border">
-                    {/* Header */}
-                    <div className="flex items-center justify-between px-5 py-4 border-b border-border">
-                        <h2 className="font-semibold text-text-primary flex items-center gap-2">
-                            <RefreshCw size={15} className="text-primary" /> Update Status
-                        </h2>
-                        <button
-                            onClick={() => setStatusModalTask(null)}
-                            className="w-7 h-7 rounded-lg flex items-center justify-center text-text-muted hover:text-text-primary hover:bg-border transition-colors"
-                        >
-                            <X size={14} />
-                        </button>
-                    </div>
-
-                    {/* Body */}
-                    <div className="px-5 py-4">
-                        <label className="block text-xs font-semibold text-text-secondary mb-1.5">
-                            New Status
-                        </label>
-                        <select
-                            value={value}
-                            onChange={(e) => setValue(e.target.value)}
-                            className="w-full rounded-xl border border-border bg-surface text-text-primary text-sm px-3 py-2.5 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all"
-                        >
-                            <option value="Pending">Pending</option>
-                            <option value="In Progress">In Progress</option>
-                            <option value="Completed">Completed</option>
-                        </select>
-                    </div>
-
-                    {/* Footer */}
-                    <div className="flex items-center justify-end gap-2 px-5 py-4 border-t border-border">
-                        <button
-                            onClick={() => setStatusModalTask(null)}
-                            className="px-4 py-2 rounded-xl border border-border bg-surface text-text-secondary text-sm font-semibold hover:bg-border transition-colors"
-                        >
-                            Cancel
-                        </button>
-                        <button
-                            onClick={handleUpdate}
-                            disabled={isPending}
-                            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-primary to-primary-dark text-white text-sm font-semibold shadow-[0_4px_12px_rgba(79,70,229,.3)] hover:-translate-y-px hover:shadow-[0_8px_18px_rgba(79,70,229,.4)] disabled:opacity-60 disabled:cursor-not-allowed transition-all"
-                        >
-                            {isPending && (
-                                <span className="w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin" />
-                            )}
-                            {isPending ? "Updating…" : "Update"}
-                        </button>
-                    </div>
+                <label className="block text-xs font-semibold text-text-secondary mb-2">
+                    New Status
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    {Object.entries(STATUS_META).map(([status, { cls, Icon }]) => {
+                        const selected = value === status;
+                        return (
+                            <button
+                                key={status}
+                                type="button"
+                                onClick={() => setValue(status)}
+                                className={`flex flex-col items-center justify-center gap-2 w-full px-3 py-4 rounded-xl border-2 text-sm font-semibold transition-all ${
+                                    selected
+                                        ? `${cls} border-current`
+                                        : "border-border bg-surface text-text-secondary hover:border-border/80 hover:bg-border/30"
+                                }`}
+                            >
+                                <Icon size={18} />
+                                {status}
+                            </button>
+                        );
+                    })}
                 </div>
-            </div>
-        </>
+            </Modal.Body>
+            <Modal.Footer>
+                <button
+                    onClick={() => setStatusModalTask(null)}
+                    className="px-4 py-2 rounded-xl border border-border bg-surface text-text-secondary text-sm font-semibold hover:bg-border transition-colors"
+                >
+                    Cancel
+                </button>
+                <button
+                    onClick={handleUpdate}
+                    disabled={isPending || value === statusModalTask?.status}
+                    className="flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-primary to-primary-dark text-white text-sm font-semibold shadow-[0_4px_12px_rgba(79,70,229,.3)] hover:-translate-y-px hover:shadow-[0_8px_18px_rgba(79,70,229,.4)] disabled:opacity-40 disabled:cursor-not-allowed disabled:translate-y-0 disabled:shadow-none transition-all"
+                >
+                    {isPending && (
+                        <span className="w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+                    )}
+                    {isPending ? "Updating…" : "Update"}
+                </button>
+            </Modal.Footer>
+        </Modal>
     );
 }

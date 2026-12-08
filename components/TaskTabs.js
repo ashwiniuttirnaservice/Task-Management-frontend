@@ -4,7 +4,7 @@ import { TAB_ORDER, BUCKET_META } from "@/lib/taskTheme";
 
 export default function TaskTabs({ activeTab, onChange, counts }) {
     return (
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
+        <div className="-mx-0 flex gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none]">
             {TAB_ORDER.map((key) => {
                 const { label, Icon, tabActive, tabIdle, countActive, countIdle } =
                     BUCKET_META[key];
@@ -15,14 +15,14 @@ export default function TaskTabs({ activeTab, onChange, counts }) {
                         type="button"
                         onClick={() => onChange(key)}
                         aria-pressed={active}
-                        className={`flex items-center justify-center gap-1.5 sm:gap-2 px-2 sm:px-4 py-3 rounded-2xl border text-xs sm:text-sm font-semibold transition-all ${
+                        className={`inline-flex items-center gap-1.5 whitespace-nowrap px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all shrink-0 ${
                             active ? tabActive : `bg-surface border-border ${tabIdle}`
                         }`}
                     >
-                        <Icon size={16} className="shrink-0" />
-                        <span className="truncate">{label}</span>
+                        <Icon size={13} className="shrink-0" />
+                        {label}
                         <span
-                            className={`min-w-5 px-1.5 py-0.5 rounded-full text-[0.68rem] font-bold ${active ? countActive : countIdle}`}
+                            className={`min-w-[1.1rem] text-center px-1 py-px rounded-full text-[0.6rem] font-bold ${active ? countActive : countIdle}`}
                         >
                             {counts[key] ?? 0}
                         </span>

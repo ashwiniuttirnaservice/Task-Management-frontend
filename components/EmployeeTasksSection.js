@@ -4,20 +4,11 @@ import { useState, useMemo, useRef, useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useUI } from "@/context/UIContext";
 import { api } from "@/lib/api";
-import { bucketOf, BUCKET_META, PRIORITY_OPTIONS, STATUS_OPTIONS } from "@/lib/taskTheme";
-import MultiSelectFilter from "@/components/MultiSelectFilter";
+import { bucketOf, BUCKET_META, STATUS_META, PRIORITY_CLS } from "@/lib/taskTheme";
 import TaskCard from "@/components/TaskCard";
 import TaskTabs from "@/components/TaskTabs";
 import FilterChip from "@/components/FilterChip";
-import {
-    Search,
-    SlidersHorizontal,
-    X,
-    ClipboardX,
-    ChevronDown,
-    ChevronUp,
-    Loader2,
-} from "lucide-react";
+import { Search, X, ClipboardX, Loader2, Flag } from "lucide-react";
 import Pagination from "@/components/Pagination";
 export default function EmployeeTasksSection({ initialTasks = [] }) {
     const { setStatusModalTask, statusModalTask } = useUI();
@@ -31,7 +22,6 @@ export default function EmployeeTasksSection({ initialTasks = [] }) {
         prevStatusTask.current = statusModalTask;
     }, [statusModalTask, queryClient]);
 
-    const [filtersOpen, setFiltersOpen] = useState(false);
     const [search, setSearch] = useState("");
     const [filterPriority, setFilterPriority] = useState([]); // multi-select
     const [filterStatus, setFilterStatus] = useState([]); // multi-select
@@ -117,22 +107,19 @@ export default function EmployeeTasksSection({ initialTasks = [] }) {
         if (taskPage > taskTotalPages) setTaskPage(taskTotalPages);
     }, [taskPage, taskTotalPages]);
 
-    const paginatedTasks = activeList.slice(
-        (taskPage - 1) * taskPageSize,
-        taskPage * taskPageSize
-    );
+    const paginatedTasks = activeList.slice((taskPage - 1) * taskPageSize, taskPage * taskPageSize);
 
     return (
-        <section className="space-y-4">
-            <div className="bg-surface border border-border rounded-2xl shadow-sm p-4">
+        <section className="space-y-3">
+            <div className="bg-surface border border-border rounded-2xl shadow-sm px-4 py-3">
                 <div className="flex flex-wrap items-center gap-2">
                     <div className="mr-auto">
-                        <h2 className="text-base font-semibold text-text-primary font-display">
+                        <h2 className="text-base font-semibold text-text-primary font-display leading-tight">
                             My Tasks
+                            <span className="ml-2 text-xs font-normal text-text-muted">
+                                {tasks.length} task{tasks.length !== 1 ? "s" : ""} assigned to you
+                            </span>
                         </h2>
-                        <span className="text-xs text-text-muted">
-                            {tasks.length} task{tasks.length !== 1 ? "s" : ""} assigned to you
-                        </span>
                     </div>
 
                     <div className="flex items-center gap-2 bg-surface border border-border rounded-xl px-3 py-2 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 transition-all min-w-[200px]">
@@ -155,88 +142,78 @@ export default function EmployeeTasksSection({ initialTasks = [] }) {
                         )}
                     </div>
 
-                    <button
-                        onClick={() => setFiltersOpen((o) => !o)}
-                        className={`flex items-center gap-1.5 px-3 py-2 rounded-xl border text-sm font-semibold transition-colors ${
-                            hasFilters
-                                ? "border-primary bg-primary-light text-primary"
-                                : "border-border bg-surface text-text-secondary hover:bg-primary-light hover:text-primary hover:border-primary"
-                        }`}
-                    >
-                        <SlidersHorizontal size={14} />
-                        Filters
-                        {hasFilters && (
-                            <span className="w-4 h-4 rounded-full bg-primary text-white text-[0.6rem] flex items-center justify-center font-bold">
-                                {activeFilters.length}
-                            </span>
-                        )}
-                        {filtersOpen ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-                    </button>
                 </div>
 
-                {filtersOpen && (
-                    <div className="mt-3 pt-3 border-t border-border grid grid-cols-2 gap-3">
-                        <MultiSelectFilter
-                            label="Priority"
-                            options={PRIORITY_OPTIONS}
-                            value={filterPriority}
-                            onChange={setFilterPriority}
-                            placeholder="All Priorities"
-                            searchPlaceholder="Search priority…"
-                        />
-                        <MultiSelectFilter
-                            label="Status"
-                            options={STATUS_OPTIONS}
-                            value={filterStatus}
-                            onChange={setFilterStatus}
-                            placeholder="All Statuses"
-                            searchPlaceholder="Search status…"
-                        />
-                    </div>
-                )}
-
-                {hasFilters && (
-                    <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                        <span className="text-xs text-text-muted">Active:</span>
-                        {activeFilters.map((f) => (
-                            <FilterChip
-                                key={f.key}
-                                label={f.label}
-                                onRemove={f.remove ?? (() => clearFilter(f.key))}
-                            />
-                        ))}
-                        <button
-                            onClick={clearAllFilters}
-                            className="text-xs text-text-muted hover:text-danger transition-colors underline-offset-2 hover:underline ml-1"
-                        >
-                            Clear all
-                        </button>
+                {search && (
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                        <FilterChip label={`"${search}"`} onRemove={() => { setSearch(""); setDebouncedSearch(""); }} />
                     </div>
                 )}
             </div>
 
-            {/* ── All / Today / Upcoming / Past tabs ─────────────────────── */}
-            <TaskTabs
-                activeTab={activeTab}
-                onChange={setActiveTab}
-                counts={{
-                    all: tasks.length,
-                    ...Object.fromEntries(Object.entries(grouped).map(([k, v]) => [k, v.length])),
-                }}
-            />
+            {/* ── Status + Priority strips ─────────────────────────────────── */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div className="flex gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none]">
+                    <span className="text-[11px] font-medium text-text-muted self-center shrink-0">Status</span>
+                    <button type="button" onClick={() => setFilterStatus([])}
+                        className={`inline-flex items-center gap-1.5 whitespace-nowrap px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all shrink-0 ${filterStatus.length === 0 ? "bg-text-primary text-surface border-text-primary" : "bg-surface border-border text-text-secondary hover:bg-border/40"}`}>
+                        All
+                    </button>
+                    {Object.entries(STATUS_META).map(([status, { cls, Icon }]) => {
+                        const active = filterStatus.length === 1 && filterStatus[0] === status;
+                        return (
+                            <button key={status} type="button" onClick={() => setFilterStatus(active ? [] : [status])}
+                                className={`inline-flex items-center gap-1.5 whitespace-nowrap px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all shrink-0 ${active ? `${cls} border-current` : "bg-surface border-border text-text-secondary hover:bg-border/40"}`}>
+                                <Icon size={12} />
+                                {status}
+                            </button>
+                        );
+                    })}
+                </div>
+                <div className="flex gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none]">
+                    <span className="text-[11px] font-medium text-text-muted self-center shrink-0">Priority</span>
+                    <button type="button" onClick={() => setFilterPriority([])}
+                        className={`inline-flex items-center gap-1.5 whitespace-nowrap px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all shrink-0 ${filterPriority.length === 0 ? "bg-text-primary text-surface border-text-primary" : "bg-surface border-border text-text-secondary hover:bg-border/40"}`}>
+                        All
+                    </button>
+                    {["High", "Medium", "Low"].map((p) => {
+                        const active = filterPriority.length === 1 && filterPriority[0] === p;
+                        return (
+                            <button key={p} type="button" onClick={() => setFilterPriority(active ? [] : [p])}
+                                className={`inline-flex items-center gap-1.5 whitespace-nowrap px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all shrink-0 ${active ? `${PRIORITY_CLS[p]}` : "bg-surface border-border text-text-secondary hover:bg-border/40"}`}>
+                                <Flag size={11} />
+                                {p}
+                            </button>
+                        );
+                    })}
+                </div>
+            </div>
 
-            {!isFetching && activeList.length > 0 && (
-                <Pagination
-                    page={taskPage}
-                    totalItems={activeList.length}
-                    pageSize={taskPageSize}
-                    onPageChange={setTaskPage}
+            {/* ── Tabs + Pagination in one row ────────────────────────────── */}
+            <div className="flex flex-wrap items-center gap-2">
+                <TaskTabs
+                    activeTab={activeTab}
+                    onChange={setActiveTab}
+                    counts={{
+                        all: tasks.length,
+                        ...Object.fromEntries(Object.entries(grouped).map(([k, v]) => [k, v.length])),
+                    }}
                 />
-            )}
+                {!isFetching && activeList.length > taskPageSize && (
+                    <div className="ml-auto">
+                        <Pagination
+                            page={taskPage}
+                            totalItems={activeList.length}
+                            pageSize={taskPageSize}
+                            onPageChange={setTaskPage}
+                        />
+                    </div>
+                )}
+            </div>
 
             {isFetching && (
-                <div className="flex items-center justify-center gap-2 py-8 text-sm text-text-muted">
-                    <Loader2 size={16} className="animate-spin" />
+                <div className="flex items-center gap-2 py-4 text-sm text-text-muted">
+                    <Loader2 size={14} className="animate-spin" />
                     Loading tasks…
                 </div>
             )}

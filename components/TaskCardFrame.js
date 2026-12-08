@@ -6,7 +6,7 @@ export default function TaskCardFrame({ bucketKey, children }) {
     const t = getTheme(bucketKey);
     return (
         <div
-            className="relative overflow-hidden flex flex-col rounded-2xl border bg-surface shadow-sm hover:shadow-lg hover:-translate-y-0.5 transition-all"
+            className="group relative overflow-hidden flex flex-col rounded-2xl border bg-surface shadow-sm hover:shadow-lg hover:-translate-y-0.5 transition-all"
             style={{
                 borderColor: t.border,
                 backgroundImage: `linear-gradient(160deg, ${t.tint}, transparent 60%)`,
