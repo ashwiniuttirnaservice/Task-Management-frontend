@@ -2,8 +2,7 @@
 
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
-
-const BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5002/api";
+import { API_BASE as BASE } from "@/lib/config";
 
 async function authedFetch(method, path, body) {
     const cookieStore = await cookies();
