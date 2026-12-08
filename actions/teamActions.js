@@ -8,9 +8,10 @@ async function authedFetch(method, path, body) {
     const cookieStore = await cookies();
     const token = cookieStore.get("token")?.value;
 
+    const url = `${BASE}${path}`;
     let res;
     try {
-        res = await fetch(`${BASE}${path}`, {
+        res = await fetch(url, {
             method,
             headers: {
                 "Content-Type": "application/json",
@@ -19,20 +20,27 @@ async function authedFetch(method, path, body) {
             ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
             cache: "no-store",
         });
-    } catch(err) {
-        console.log(err)
+    } catch (err) {
+        console.error(`[teamActions] ${method} ${url} → network error:`, err);
         return { error: "Could not reach the server. Is the API running?" };
     }
 
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) return { error: data.message || `Request failed (${res.status})` };
+    if (!res.ok) {
+        console.error(`[teamActions] ${method} ${url} → ${res.status}`, data);
+        return { error: data.message || `Request failed (${res.status})` };
+    }
     return { success: true };
 }
 
 function revalidate() {
-    revalidatePath("/members");
-    revalidatePath("/tasks");
-    revalidatePath("/dashboard");
+    try {
+        revalidatePath("/members");
+        revalidatePath("/tasks");
+        revalidatePath("/dashboard");
+    } catch (err) {
+        console.error("[teamActions] revalidatePath failed:", err);
+    }
 }
 
 export async function createMember(payload) {
