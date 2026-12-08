@@ -20,6 +20,7 @@ async function authedFetch(method, path, body) {
             cache: "no-store",
         });
     } catch (err) {
+        console.log(err)
         return { error: "Could not reach the server. Is the API running?" };
     }
 
