@@ -17,24 +17,10 @@ import {
     X,
 } from "lucide-react";
 import ProjectCard from "@/components/ProjectCard";
+import FilterChip from "@/components/FilterChip";
 import { STATUS_STYLES } from "@/lib/projectConstants";
 
 const memberKey = (m) => (typeof m === "string" ? m : (m?._id ?? "")).toString();
-
-function Chip({ label, onRemove }) {
-    return (
-        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-primary-light text-primary border border-primary/20">
-            {label}
-            <button
-                type="button"
-                onClick={onRemove}
-                className="hover:text-danger transition-colors"
-            >
-                <X size={11} />
-            </button>
-        </span>
-    );
-}
 
 export default function ProjectsSection({ initialProjects = [], initialTeam = [] }) {
     const { openAddProjectModal, openEditProjectModal, showToast, setTeamListForModal } = useUI();
@@ -309,7 +295,7 @@ export default function ProjectsSection({ initialProjects = [], initialTeam = []
                 <div className="mb-3 flex flex-wrap items-center gap-1.5">
                     <span className="text-xs text-text-muted">Active:</span>
                     {activeFilters.map((f) => (
-                        <Chip key={f.key} label={f.label} onRemove={f.clear} />
+                        <FilterChip key={f.key} label={f.label} onRemove={f.clear} />
                     ))}
                     <button
                         onClick={clearAll}

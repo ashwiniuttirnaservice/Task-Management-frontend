@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Pencil, Trash2, Mail, ClipboardList, FolderKanban, ShieldCheck } from "lucide-react";
+import { Pencil, Trash2, Mail, ClipboardList, FolderKanban, ShieldCheck, Copy, Check } from "lucide-react";
 import { initials } from "@/lib/helpers";
 import Modal from "@/components/Modal";
 
@@ -19,6 +19,13 @@ const MAX_TAGS = 3;
 
 export default function MemberCard({ member, tasks = [], isAdmin, onEdit, onDelete }) {
     const [showProjects, setShowProjects] = useState(false);
+    const [copied, setCopied] = useState(false);
+
+    function copyEmail() {
+        navigator.clipboard.writeText(member.workingEmail);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+    }
 
     const inactive = member.isActive === false;
     const projects = member.projects || [];
@@ -61,6 +68,18 @@ export default function MemberCard({ member, tasks = [], isAdmin, onEdit, onDele
                             <div className="flex items-center gap-1 min-w-0">
                                 <Mail size={10} className="shrink-0" style={{ color: meta.color }} />
                                 <span className="text-[0.65rem] text-text-muted truncate">{member.workingEmail}</span>
+                                {isAdmin && (
+                                    <button
+                                        onClick={copyEmail}
+                                        title={copied ? "Copied!" : "Copy email"}
+                                        className="shrink-0 opacity-0 group-hover:opacity-100 transition-all ml-0.5"
+                                    >
+                                        {copied
+                                            ? <Check size={10} className="text-teal" />
+                                            : <Copy size={10} className="text-text-muted hover:text-text-primary transition-colors" />
+                                        }
+                                    </button>
+                                )}
                             </div>
                         )}
                     </div>

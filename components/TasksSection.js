@@ -9,7 +9,7 @@ import { api } from "@/lib/api";
 import { todayISO } from "@/lib/helpers";
 import { exportTasksToExcel } from "@/lib/excelExport";
 import { confirmDelete } from "@/lib/confirm";
-import { bucketOf, BUCKET_META, PRIORITY_OPTIONS, STATUS_OPTIONS } from "@/lib/taskTheme";
+import { bucketOf, BUCKET_META, STATUS_META, PRIORITY_CLS } from "@/lib/taskTheme";
 import MultiSelectFilter from "@/components/MultiSelectFilter";
 import TaskCard from "@/components/TaskCard";
 import TaskTabs from "@/components/TaskTabs";
@@ -19,6 +19,7 @@ import {
     Search,
     SlidersHorizontal,
     FileSpreadsheet,
+    Flag,
     X,
     ClipboardX,
     ChevronDown,
@@ -281,18 +282,18 @@ export default function TasksSection({
     const selectCls = inputCls;
 
     return (
-        <section className="space-y-4">
+        <section className="space-y-3">
             {/* ── top bar ──────────────────────────────────────────────────── */}
-            <div className="bg-surface border border-border rounded-2xl shadow-sm p-4">
+            <div className="bg-surface border border-border rounded-2xl shadow-sm px-4 py-3">
                 <div className="flex flex-wrap items-center gap-2">
                     <div className="mr-auto">
-                        <h2 className="text-base font-semibold text-text-primary font-display">
+                        <h2 className="text-base font-semibold text-text-primary font-display leading-tight">
                             All Tasks
+                            <span className="ml-2 text-xs font-normal text-text-muted">
+                                {tasks.length} task{tasks.length !== 1 ? "s" : ""}
+                                {hasFilters ? " matched" : ""}
+                            </span>
                         </h2>
-                        <span className="text-xs text-text-muted">
-                            {tasks.length} task{tasks.length !== 1 ? "s" : ""}
-                            {hasFilters ? " match your filters" : " in total"}
-                        </span>
                     </div>
 
                     {/* Search */}
@@ -346,7 +347,7 @@ export default function TasksSection({
 
                 {/* Filter accordion */}
                 {filtersOpen && (
-                    <div className="mt-3 pt-3 border-t border-border grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3">
+                    <div className="mt-2 pt-2 border-t border-border grid grid-cols-1 sm:grid-cols-3 gap-2">
                         <MultiSelectFilter
                             label="Team Members"
                             options={memberOptions}
@@ -367,7 +368,7 @@ export default function TasksSection({
                             emptyText="No projects created yet."
                         />
                         <div>
-                            <label className="block text-xs font-semibold text-text-secondary mb-1">
+                            <label className="block text-[11px] font-semibold text-text-secondary uppercase tracking-wide mb-1">
                                 Member Status
                             </label>
                             <select
@@ -376,33 +377,16 @@ export default function TasksSection({
                                 onChange={(e) => handleMemberStatus(e.target.value)}
                             >
                                 <option value="">Active + Inactive</option>
-                                <option value="active">Active members</option>
-                                <option value="inactive">Inactive members</option>
+                                <option value="active">Active only</option>
+                                <option value="inactive">Inactive only</option>
                             </select>
                         </div>
-                        <MultiSelectFilter
-                            label="Priority"
-                            options={PRIORITY_OPTIONS}
-                            value={filterPriority}
-                            onChange={setFilterPriority}
-                            placeholder="All Priorities"
-                            searchPlaceholder="Search priority…"
-                        />
-                        <MultiSelectFilter
-                            label="Status"
-                            options={STATUS_OPTIONS}
-                            value={filterStatus}
-                            onChange={setFilterStatus}
-                            placeholder="All Statuses"
-                            searchPlaceholder="Search status…"
-                        />
                     </div>
                 )}
 
                 {/* Active filter chips */}
                 {hasFilters && (
-                    <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                        <span className="text-xs text-text-muted">Active:</span>
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
                         {activeFilters.map((f) => (
                             <FilterChip
                                 key={f.key}
@@ -412,7 +396,7 @@ export default function TasksSection({
                         ))}
                         <button
                             onClick={clearAllFilters}
-                            className="text-xs text-text-muted hover:text-danger transition-colors underline-offset-2 hover:underline ml-1"
+                            className="text-[11px] text-text-muted hover:text-danger transition-colors underline-offset-2 hover:underline"
                         >
                             Clear all
                         </button>
@@ -420,28 +404,71 @@ export default function TasksSection({
                 )}
             </div>
 
-            {/* ── All / Today / Upcoming / Past tabs ─────────────────────── */}
-            <TaskTabs
-                activeTab={activeTab}
-                onChange={setActiveTab}
-                counts={{
-                    all: tasks.length,
-                    ...Object.fromEntries(Object.entries(grouped).map(([k, v]) => [k, v.length])),
-                }}
-            />
+            {/* ── Quick status + priority strips ──────────────────────────── */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {/* Status strip */}
+                <div className="flex gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none]">
+                    <span className="text-[11px] font-medium text-text-muted self-center shrink-0">Status</span>
+                    <button type="button" onClick={() => setFilterStatus([])}
+                        className={`inline-flex items-center gap-1.5 whitespace-nowrap px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all shrink-0 ${filterStatus.length === 0 ? "bg-text-primary text-surface border-text-primary" : "bg-surface border-border text-text-secondary hover:bg-border/40"}`}>
+                        All
+                    </button>
+                    {Object.entries(STATUS_META).map(([status, { cls, Icon }]) => {
+                        const active = filterStatus.length === 1 && filterStatus[0] === status;
+                        return (
+                            <button key={status} type="button" onClick={() => setFilterStatus(active ? [] : [status])}
+                                className={`inline-flex items-center gap-1.5 whitespace-nowrap px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all shrink-0 ${active ? `${cls} border-current` : "bg-surface border-border text-text-secondary hover:bg-border/40"}`}>
+                                <Icon size={12} />
+                                {status}
+                            </button>
+                        );
+                    })}
+                </div>
+                {/* Priority strip */}
+                <div className="flex gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none]">
+                    <span className="text-[11px] font-medium text-text-muted self-center shrink-0">Priority</span>
+                    <button type="button" onClick={() => setFilterPriority([])}
+                        className={`inline-flex items-center gap-1.5 whitespace-nowrap px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all shrink-0 ${filterPriority.length === 0 ? "bg-text-primary text-surface border-text-primary" : "bg-surface border-border text-text-secondary hover:bg-border/40"}`}>
+                        All
+                    </button>
+                    {["High", "Medium", "Low"].map((p) => {
+                        const active = filterPriority.length === 1 && filterPriority[0] === p;
+                        return (
+                            <button key={p} type="button" onClick={() => setFilterPriority(active ? [] : [p])}
+                                className={`inline-flex items-center gap-1.5 whitespace-nowrap px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all shrink-0 ${active ? `${PRIORITY_CLS[p]}` : "bg-surface border-border text-text-secondary hover:bg-border/40"}`}>
+                                <Flag size={11} />
+                                {p}
+                            </button>
+                        );
+                    })}
+                </div>
+            </div>
 
-            {!isFetching && activeList.length > 0 && (
-                <Pagination
-                    page={taskPage}
-                    totalItems={activeList.length}
-                    pageSize={taskPageSize}
-                    onPageChange={setTaskPage}
+            {/* ── Tabs + Pagination in one row ────────────────────────────── */}
+            <div className="flex flex-wrap items-center gap-2">
+                <TaskTabs
+                    activeTab={activeTab}
+                    onChange={setActiveTab}
+                    counts={{
+                        all: tasks.length,
+                        ...Object.fromEntries(Object.entries(grouped).map(([k, v]) => [k, v.length])),
+                    }}
                 />
-            )}
+                {!isFetching && activeList.length > taskPageSize && (
+                    <div className="ml-auto">
+                        <Pagination
+                            page={taskPage}
+                            totalItems={activeList.length}
+                            pageSize={taskPageSize}
+                            onPageChange={setTaskPage}
+                        />
+                    </div>
+                )}
+            </div>
 
             {isFetching && (
-                <div className="flex items-center justify-center gap-2 py-8 text-sm text-text-muted">
-                    <Loader2 size={16} className="animate-spin" />
+                <div className="flex items-center gap-2 py-4 text-sm text-text-muted">
+                    <Loader2 size={14} className="animate-spin" />
                     Loading tasks…
                 </div>
             )}
