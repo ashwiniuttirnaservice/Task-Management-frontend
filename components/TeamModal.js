@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useMemo, useTransition, useRef, useCallback } from "react";
+import { useEffect, useState, useMemo, useTransition, useRef } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useUI } from "@/context/UIContext";
@@ -26,6 +26,18 @@ import {
 const DRAFT_KEY = "teamModal_draft";
 
 const NEW_VALUE = "__new__";
+const BLANK_MEMBER = {
+    name: "",
+    workingEmail: "",
+    personalEmail: "",
+    contactNumber: "",
+    alternateNumber: "",
+    role: "employee",
+    position: "intern",
+    projects: [],
+    isActive: true,
+    password: "",
+};
 const ROLE_OPTIONS = ["employee", "admin"];
 const POSITION_OPTIONS = ["intern", "frontend", "backend", "fullStack"];
 const POSITION_LABELS = {
@@ -79,19 +91,6 @@ export default function TeamModal() {
     const [projSearch, setProjSearch] = useState("");
     const dropdownRef = useRef(null);
 
-    const BLANK = {
-        name: "",
-        workingEmail: "",
-        personalEmail: "",
-        contactNumber: "",
-        alternateNumber: "",
-        role: "employee",
-        position: "intern",
-        projects: [],
-        isActive: true,
-        password: "",
-    };
-
     const {
         register,
         handleSubmit,
@@ -102,29 +101,25 @@ export default function TeamModal() {
         formState: { errors, isDirty },
     } = useForm({
         resolver: zodResolver(memberSchema),
-        defaultValues: BLANK,
+        defaultValues: BLANK_MEMBER,
     });
 
-    // persist draft for add-only mode
-    const saveDraft = useCallback(
-        (values, choice) => {
-            if (editingMember) return;
-            try {
-                localStorage.setItem(DRAFT_KEY, JSON.stringify({ values, nameChoice: choice }));
-            } catch {}
-        },
-        [editingMember]
-    );
+    // skip saving on the render immediately after a restore/reset
+    const skipNextSave = useRef(false);
 
     const clearDraft = () => {
         try { localStorage.removeItem(DRAFT_KEY); } catch {}
     };
 
-    // watch all fields and auto-save draft
+    // watch all fields and auto-save draft (add mode only)
     const watchedValues = watch();
     useEffect(() => {
-        if (!editingMember && teamModalOpen) saveDraft(watchedValues, nameChoice);
-    }, [watchedValues, nameChoice, editingMember, teamModalOpen, saveDraft]);
+        if (editingMember || !teamModalOpen) return;
+        if (skipNextSave.current) { skipNextSave.current = false; return; }
+        try {
+            localStorage.setItem(DRAFT_KEY, JSON.stringify({ values: watchedValues, nameChoice }));
+        } catch {}
+    }, [watchedValues, nameChoice, editingMember, teamModalOpen]);
 
     const existingNames = useMemo(
         () =>
@@ -169,13 +164,15 @@ export default function TeamModal() {
                 const raw = localStorage.getItem(DRAFT_KEY);
                 if (raw) {
                     const { values, nameChoice: savedChoice } = JSON.parse(raw);
+                    skipNextSave.current = true;
                     setNameChoice(savedChoice ?? NEW_VALUE);
                     reset(values);
                     return;
                 }
             } catch {}
+            skipNextSave.current = true;
             setNameChoice(NEW_VALUE);
-            reset(BLANK);
+            reset(BLANK_MEMBER);
         }
     }, [teamModalOpen, editingMember, selectedInitialIds, reset]);
 
@@ -566,7 +563,7 @@ export default function TeamModal() {
                             onClick={() => {
                                 clearDraft();
                                 setNameChoice(NEW_VALUE);
-                                reset(BLANK);
+                                reset(BLANK_MEMBER);
                                 setServerError(null);
                             }}
                             className="flex items-center gap-1.5 px-4 py-2 rounded-xl border border-border bg-surface text-text-secondary text-sm font-semibold hover:bg-border transition-colors disabled:opacity-50"
