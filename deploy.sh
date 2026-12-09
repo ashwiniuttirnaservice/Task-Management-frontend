@@ -59,23 +59,58 @@ node -e "require('./node_modules/next')" 2>/dev/null || MODULE_OK=false
 if [[ "$CLEAN" == true ]]; then
     log "Clean flag set — removing node_modules and .next..."
     rm -rf node_modules .next
+    MODULE_OK=false
     ok "Removed node_modules and .next."
 elif [[ "$MODULE_OK" == false ]]; then
-    warn "node_modules appears broken — removing and reinstalling automatically."
+    warn "node_modules appears broken — removing automatically."
     rm -rf node_modules .next
 fi
 
-# ── 4. Install dependencies ───────────────────────────────────────────────────
-log "Installing dependencies..."
-npm ci --prefer-offline 2>/dev/null || npm ci
-ok "Dependencies installed."
+# ── 4. Install dependencies (skip if nothing changed) ─────────────────────────
+HASH_FILE=".last_install_hash"
+PKG_HASH=$(cat package.json package-lock.json 2>/dev/null | shasum | cut -d' ' -f1)
+LAST_HASH=$(cat "$HASH_FILE" 2>/dev/null || echo "")
+
+install_deps() {
+    npm ci --prefer-offline 2>/dev/null || npm ci
+    echo "$PKG_HASH" > "$HASH_FILE"
+}
+
+if [[ "$MODULE_OK" == false ]]; then
+    log "Installing dependencies..."
+    install_deps
+    ok "Dependencies installed."
+elif [[ "$PKG_HASH" != "$LAST_HASH" ]]; then
+    log "package.json changed — installing dependencies..."
+    install_deps
+    ok "Dependencies installed."
+else
+    ok "Dependencies up to date — skipping install."
+fi
 
 # ── 5. Build ──────────────────────────────────────────────────────────────────
 log "Building Next.js app..."
 # Remove stale build cache so Server Action IDs are always fresh
 rm -rf .next
-npm run build || die "Build failed. Check the output above."
-ok "Build complete."
+BUILD_LOG="$(mktemp)"
+if npm run build 2>&1 | tee "$BUILD_LOG"; then
+    ok "Build complete."
+else
+    warn "Build failed — retrying after fresh npm install..."
+    rm -rf node_modules
+    install_deps
+    if npm run build 2>&1 | tee "$BUILD_LOG"; then
+        ok "Build complete (after reinstall)."
+    else
+        echo ""
+        echo -e "\033[1;31m── Build error output ──────────────────────────────────\033[0m" >&2
+        cat "$BUILD_LOG" >&2
+        echo -e "\033[1;31m────────────────────────────────────────────────────────\033[0m" >&2
+        rm -f "$BUILD_LOG"
+        die "Build failed after reinstall. See errors above."
+    fi
+fi
+rm -f "$BUILD_LOG"
 
 # ── 6. Restart the process ───────────────────────────────────────────────────
 log "Restarting app..."
