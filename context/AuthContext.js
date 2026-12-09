@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useState, useEffect, useCallback } from "react";
-import { api } from "@/lib/api";
+import { loginAction, logoutAction, meAction } from "@/actions/authActions";
 
 const AuthContext = createContext(null);
 
@@ -9,23 +9,24 @@ export function AuthProvider({ children }) {
     const [user, setUser] = useState(null);
     const [authLoading, setAuthLoading] = useState(true); // true until /me resolves
 
-    // Restore session from cookie on mount
+    // Restore session from cookie on mount via Server Action (server-to-server, no CORS)
     useEffect(() => {
-        api.me()
-            .then((data) => setUser(data?.user ?? null))
+        meAction()
+            .then(({ data }) => setUser(data?.user ?? null))
             .catch(() => setUser(null))
             .finally(() => setAuthLoading(false));
     }, []);
 
     const login = useCallback(async (email, password) => {
-        const data = await api.login(email, password); // throws on failure
-        const user = data?.user ?? null;
+        const result = await loginAction(email, password);
+        if (result.error) throw new Error(result.error);
+        const user = result.data?.user ?? null;
         setUser(user);
         return user;
     }, []);
 
     const logout = useCallback(async () => {
-        await api.logout().catch(() => {});
+        await logoutAction().catch(() => {});
         setUser(null);
     }, []);
 
