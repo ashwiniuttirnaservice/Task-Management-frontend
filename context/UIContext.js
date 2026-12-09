@@ -102,18 +102,22 @@ export function UIProvider({ children }) {
         try {
             const data = await api.getTeamList();
             if (data?.members) setTeamListForModal(data.members);
-        } catch {}
+        } catch {
+            showToast("Failed to refresh team list.", "danger");
+        }
         setRefetchingTeam(false);
-    }, []);
+    }, [showToast]);
 
     const refetchProjectsForModal = useCallback(async () => {
         setRefetchingProjects(true);
         try {
             const data = await api.getProjects();
             if (data?.projects) setProjectListForModal(data.projects);
-        } catch {}
+        } catch {
+            showToast("Failed to refresh project list.", "danger");
+        }
         setRefetchingProjects(false);
-    }, []);
+    }, [showToast]);
 
     // ---- Search (Topbar) ----
     const [search, setSearch] = useState("");

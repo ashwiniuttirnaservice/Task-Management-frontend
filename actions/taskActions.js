@@ -19,8 +19,8 @@ async function authedFetch(method, path, body) {
             ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
             cache: "no-store",
         });
-    } catch(err) {
-        console.log(err)
+    } catch (err) {
+        console.error(`[taskActions] ${method} ${BASE}${path} → network error:`, err);
         return { error: "Could not reach the server. Is the API running?" };
     }
 

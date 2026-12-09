@@ -5,7 +5,7 @@ export const metadata = { title: "Members — Uttirna-TaskPilot" };
 
 export default async function MembersPage() {
     const [teamData, tasksData, projectsData] = await Promise.all([
-        serverApi.getTeam(),
+        serverApi.getTeamList(),
         serverApi.getTasks(),
         serverApi.getProjects(),
     ]);

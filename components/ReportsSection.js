@@ -20,13 +20,15 @@ const STATUS_CLS = {
     Completed: "bg-teal-light text-teal border border-teal/20",
 };
 
-export default function ReportsSection() {
+export default function ReportsSection({ initialData = null }) {
     const [reportMode, setReportMode] = useState("daily");
     const { showToast } = useUI();
 
     const { data: queryData } = useQuery({
         queryKey: ["report", reportMode],
         queryFn: () => api.getReport(reportMode),
+        initialData: reportMode === "daily" ? initialData : undefined,
+        staleTime: 0,
     });
 
     const data = queryData?.tasks || [];

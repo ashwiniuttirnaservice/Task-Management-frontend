@@ -20,7 +20,7 @@ async function authedFetch(method, path, body) {
             cache: "no-store",
         });
     } catch (err) {
-        console.log(err)
+        console.error(`[projectActions] ${method} ${BASE}${path} → network error:`, err);
         return { error: "Could not reach the server. Is the API running?" };
     }
 
@@ -32,6 +32,9 @@ async function authedFetch(method, path, body) {
 
 function revalidate() {
     revalidatePath("/projects");
+    revalidatePath("/members");
+    revalidatePath("/tasks");
+    revalidatePath("/dashboard");
 }
 
 export async function createProject(payload) {

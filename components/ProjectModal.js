@@ -104,10 +104,7 @@ export default function ProjectModal() {
     } = form;
 
     const eligibleMembers = useMemo(
-        () =>
-            teamListForModal.filter(
-                (m) => m.isActive !== false && !m.workingEmail?.endsWith("@uttirna.in")
-            ),
+        () => teamListForModal.filter((m) => m.role !== "admin" && m.isActive !== false),
         [teamListForModal]
     );
 
