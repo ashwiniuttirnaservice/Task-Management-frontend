@@ -81,14 +81,23 @@ ok "Build complete."
 log "Restarting app..."
 
 if command -v pm2 &>/dev/null; then
-    APP_NAME="taskpilot-frontend"
-    if pm2 describe "$APP_NAME" &>/dev/null; then
-        pm2 reload "$APP_NAME" --update-env
-        ok "Reloaded pm2 process '$APP_NAME'."
+    # Detect the existing process by its working directory — works regardless of what it was named.
+    DETECTED=$(node -e "
+        try {
+            const procs = JSON.parse(require('child_process').execSync('pm2 jlist').toString());
+            const p = procs.find(p => p.pm2_env && p.pm2_env.pm_cwd === process.argv[1]);
+            process.stdout.write(p ? p.name : '');
+        } catch(e) { process.stdout.write(''); }
+    " "$SCRIPT_DIR" 2>/dev/null)
+
+    if [[ -n "$DETECTED" ]]; then
+        pm2 restart "$DETECTED" --update-env
+        ok "Restarted existing pm2 process '$DETECTED'."
     else
-        pm2 start npm --name "$APP_NAME" -- start
+        FALLBACK="taskpilot-frontend"
+        pm2 start npm --name "$FALLBACK" -- start
         pm2 save
-        ok "Started new pm2 process '$APP_NAME'."
+        ok "Started new pm2 process '$FALLBACK'."
     fi
 else
     warn "pm2 not found. Run manually: npm start"
