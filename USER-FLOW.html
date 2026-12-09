@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TaskPilot — User Flow Guide</title>
+<style>
+  :root {
+    --bg: #0d0f1a;
+    --card: #13161f;
+    --border: #1e2235;
+    --text: #dde1f0;
+    --muted: #7a82a0;
+    --blue: #5b82f5;
+    --teal: #4ec9b0;
+    --orange: #e09a4f;
+    --purple: #b87af7;
+    --green: #5ec97a;
+    --red: #f07070;
+    color-scheme: dark;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #f2f4fb; --card: #ffffff; --border: #d0d4e8;
+      --text: #1a1d2e; --muted: #5c6480; --blue: #2d5fd4;
+      --teal: #0d8c74; --orange: #b06000; --purple: #7c3aed;
+      --green: #1a8a40; --red: #c03030; color-scheme: light;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif; padding: 32px 20px 64px; max-width: 960px; margin: 0 auto; }
+  .hero { text-align: center; margin-bottom: 40px; }
+  .hero h1 { font-size: 1.5rem; font-weight: 700; margin-bottom: 6px; }
+  .hero p  { font-size: .85rem; color: var(--muted); }
+  .roles { display: flex; gap: 12px; justify-content: center; margin-bottom: 40px; flex-wrap: wrap; }
+  .role-pill { display: flex; align-items: center; gap: 8px; padding: 8px 18px; border-radius: 999px; font-size: .82rem; font-weight: 600; border: 1.5px solid; }
+  .role-pill.admin    { border-color: var(--blue);  color: var(--blue);  background: color-mix(in srgb, var(--blue) 10%, transparent); }
+  .role-pill.employee { border-color: var(--green); color: var(--green); background: color-mix(in srgb, var(--green) 10%, transparent); }
+  .section-title { font-size: .7rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin: 36px 0 14px; padding-left: 2px; }
+  .flow-row { display: flex; align-items: center; flex-wrap: wrap; gap: 0; margin-bottom: 10px; }
+  .step { display: flex; flex-direction: column; background: var(--card); border: 1.5px solid var(--border); border-radius: 10px; padding: 12px 14px; min-width: 110px; max-width: 160px; flex: 1; gap: 4px; }
+  .step .icon  { font-size: 1.3rem; }
+  .step .label { font-size: .8rem; font-weight: 600; color: var(--text); }
+  .step .desc  { font-size: .72rem; color: var(--muted); line-height: 1.4; }
+  .step.blue   { border-color: color-mix(in srgb, var(--blue)  40%, transparent); }
+  .step.teal   { border-color: color-mix(in srgb, var(--teal)  40%, transparent); }
+  .step.purple { border-color: color-mix(in srgb, var(--purple) 40%, transparent); }
+  .step.green  { border-color: color-mix(in srgb, var(--green) 40%, transparent); }
+  .step.orange { border-color: color-mix(in srgb, var(--orange) 40%, transparent); }
+  .arrow { font-size: 1.1rem; color: var(--muted); opacity: .5; padding: 0 6px; flex-shrink: 0; align-self: center; }
+  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  @media (max-width: 600px) { .split { grid-template-columns: 1fr; } }
+  .col-card { background: var(--card); border: 1.5px solid var(--border); border-radius: 12px; padding: 20px; }
+  .col-card h3 { font-size: .82rem; font-weight: 700; margin-bottom: 14px; }
+  .col-card.admin-col    h3 { color: var(--blue); }
+  .col-card.employee-col h3 { color: var(--green); }
+  .action-list { list-style: none; display: flex; flex-direction: column; gap: 10px; }
+  .action-list li { display: flex; align-items: flex-start; gap: 10px; font-size: .8rem; color: var(--text); line-height: 1.4; }
+  .action-list li .ico { font-size: 1rem; flex-shrink: 0; margin-top: 1px; }
+  .action-list li .txt b { display: block; font-weight: 600; }
+  .action-list li .txt span { color: var(--muted); font-size: .72rem; }
+  .blocked { display: inline-flex; align-items: center; gap: 4px; font-size: .68rem; color: var(--red); background: color-mix(in srgb, var(--red) 12%, transparent); border: 1px solid color-mix(in srgb, var(--red) 30%, transparent); border-radius: 4px; padding: 2px 6px; margin-top: 3px; }
+  hr { border: none; border-top: 1px solid var(--border); margin: 32px 0; }
+</style>
+</head>
+<body>
+
+<div class="hero">
+  <h1>TaskPilot — How It Works</h1>
+  <p>A simple guide to what you can do in the app, depending on your role</p>
+</div>
+
+<div class="roles">
+  <div class="role-pill admin">👑 Admin — full access</div>
+  <div class="role-pill employee">👤 Employee — view &amp; update status</div>
+</div>
+
+<div class="section-title">Step 1 · Sign In</div>
+<div class="flow-row">
+  <div class="step blue"><div class="icon">🔐</div><div class="label">Open the app</div><div class="desc">Go to the login page</div></div>
+  <div class="arrow">→</div>
+  <div class="step blue"><div class="icon">📧</div><div class="label">Enter credentials</div><div class="desc">Email + password</div></div>
+  <div class="arrow">→</div>
+  <div class="step blue"><div class="icon">✅</div><div class="label">Verified</div><div class="desc">App remembers you in this browser</div></div>
+  <div class="arrow">→</div>
+  <div class="step blue"><div class="icon">🗺️</div><div class="label">Redirected</div><div class="desc">Admin → Dashboard<br>Employee → My Tasks</div></div>
+</div>
+
+<hr>
+
+<div class="section-title">Step 2 · What You See After Login</div>
+<div class="split">
+  <div class="col-card admin-col">
+    <h3>👑 Admin — Full Sidebar</h3>
+    <ul class="action-list">
+      <li><div class="ico">📊</div><div class="txt"><b>Dashboard</b><span>Overview of all tasks, stats, and progress</span></div></li>
+      <li><div class="ico">✅</div><div class="txt"><b>Tasks</b><span>All tasks across all employees</span></div></li>
+      <li><div class="ico">📁</div><div class="txt"><b>Projects</b><span>Projects with linked tasks and resources</span></div></li>
+      <li><div class="ico">👥</div><div class="txt"><b>Team Members</b><span>Everyone in the organisation</span></div></li>
+      <li><div class="ico">📈</div><div class="txt"><b>Reports</b><span>Export and filter activity reports</span></div></li>
+    </ul>
+  </div>
+  <div class="col-card employee-col">
+    <h3>👤 Employee — My Tasks Only</h3>
+    <ul class="action-list">
+      <li><div class="ico">📋</div><div class="txt"><b>My Tasks</b><span>Only the tasks assigned to you</span></div></li>
+      <li><div class="ico">🔄</div><div class="txt"><b>Update Status</b><span>Mark tasks as In Progress, Done, etc.</span></div></li>
+      <li><div class="ico">🚫</div><div class="txt"><b>Everything else</b><span class="blocked">🔒 Admin only</span></div></li>
+    </ul>
+  </div>
+</div>
+
+<hr>
+
+<div class="section-title">Step 3 · Admin — Managing Tasks</div>
+<div class="flow-row">
+  <div class="step teal"><div class="icon">➕</div><div class="label">Create task</div><div class="desc">Title, description, assignee, due date</div></div>
+  <div class="arrow">→</div>
+  <div class="step teal"><div class="icon">👤</div><div class="label">Assign</div><div class="desc">Pick a team member</div></div>
+  <div class="arrow">→</div>
+  <div class="step teal"><div class="icon">📎</div><div class="label">Attach files</div><div class="desc">Images, PDFs, videos, docs</div></div>
+  <div class="arrow">→</div>
+  <div class="step teal"><div class="icon">👁️</div><div class="label">Monitor</div><div class="desc">Track status across all tasks</div></div>
+  <div class="arrow">→</div>
+  <div class="step teal"><div class="icon">✏️</div><div class="label">Edit / Delete</div><div class="desc">Update or remove any task</div></div>
+</div>
+
+<div class="section-title">Step 3 · Admin — Managing Projects</div>
+<div class="flow-row">
+  <div class="step purple"><div class="icon">📁</div><div class="label">Create project</div><div class="desc">Name, description</div></div>
+  <div class="arrow">→</div>
+  <div class="step purple"><div class="icon">🔗</div><div class="label">Add resources</div><div class="desc">Links, files, docs</div></div>
+  <div class="arrow">→</div>
+  <div class="step purple"><div class="icon">👥</div><div class="label">Assign tasks</div><div class="desc">Link tasks to this project</div></div>
+  <div class="arrow">→</div>
+  <div class="step purple"><div class="icon">📊</div><div class="label">View progress</div><div class="desc">See all tasks in context</div></div>
+</div>
+
+<div class="section-title">Step 3 · Admin — Managing Team</div>
+<div class="flow-row">
+  <div class="step orange"><div class="icon">➕</div><div class="label">Add member</div><div class="desc">Name, email, role</div></div>
+  <div class="arrow">→</div>
+  <div class="step orange"><div class="icon">🖼️</div><div class="label">Upload photo</div><div class="desc">Profile picture for the member</div></div>
+  <div class="arrow">→</div>
+  <div class="step orange"><div class="icon">✏️</div><div class="label">Edit details</div><div class="desc">Update info anytime</div></div>
+  <div class="arrow">→</div>
+  <div class="step orange"><div class="icon">🗑️</div><div class="label">Remove member</div><div class="desc">Permanently delete</div></div>
+</div>
+
+<hr>
+
+<div class="section-title">Step 3 · Employee — My Tasks Flow</div>
+<div class="flow-row">
+  <div class="step green"><div class="icon">👁️</div><div class="label">See my tasks</div><div class="desc">Only tasks assigned to you</div></div>
+  <div class="arrow">→</div>
+  <div class="step green"><div class="icon">🔍</div><div class="label">View details</div><div class="desc">Description, files, due date</div></div>
+  <div class="arrow">→</div>
+  <div class="step green"><div class="icon">🔄</div><div class="label">Update status</div><div class="desc">To Do → In Progress → Done</div></div>
+  <div class="arrow">→</div>
+  <div class="step green"><div class="icon">✅</div><div class="label">Done!</div><div class="desc">Admin sees the update instantly</div></div>
+</div>
+
+<hr>
+
+<div class="section-title">Step 4 · Sign Out</div>
+<div class="flow-row">
+  <div class="step blue"><div class="icon">🚪</div><div class="label">Click Logout</div><div class="desc">In the sidebar or top bar</div></div>
+  <div class="arrow">→</div>
+  <div class="step blue"><div class="icon">🔐</div><div class="label">Session cleared</div><div class="desc">You're redirected to the login page</div></div>
+</div>
+
+</body>
+</html>
