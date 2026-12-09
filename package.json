@@ -7,7 +7,9 @@
         "build": "next build",
         "start": "next start",
         "lint": "next lint",
-        "format": "prettier --write ."
+        "format": "prettier --write .",
+        "deploy": "bash deploy.sh",
+        "deploy:clean": "bash deploy.sh --clean"
     },
     "dependencies": {
         "@hookform/resolvers": "^7.0.9",
