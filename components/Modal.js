@@ -16,12 +16,34 @@ const sizeClasses = {
     "5xl": "max-w-5xl",
 };
 
-function ModalRoot({ isOpen, onClose, size = "2xl", children, showBackdrop = true }) {
+// placement "center" (default) = the usual centred dialog.
+// placement "bottom" = a bottom sheet (full width, slides up, no floating close button: put a
+// close control in the content). closeOnEscape is opt-in so existing modals behave as before.
+function ModalRoot({
+    isOpen,
+    onClose,
+    size = "2xl",
+    children,
+    showBackdrop = true,
+    placement = "center",
+    closeOnEscape = false,
+}) {
     const { isVisible, backdropClass, contentClass } = useModalAnimation(isOpen);
     const [mounted, setMounted] = useState(false);
     useEffect(() => {
         setMounted(true);
     }, []);
+
+    useEffect(() => {
+        if (!isOpen || !closeOnEscape || !onClose) return;
+        const onKey = (e) => {
+            if (e.key === "Escape") onClose();
+        };
+        document.addEventListener("keydown", onKey);
+        return () => document.removeEventListener("keydown", onKey);
+    }, [isOpen, closeOnEscape, onClose]);
+
+    const sheet = placement === "bottom";
 
     if (!isVisible || !mounted) return null;
 
@@ -35,16 +57,16 @@ function ModalRoot({ isOpen, onClose, size = "2xl", children, showBackdrop = tru
             )}
 
             <div
-                className="fixed inset-0 z-[1050] flex items-center justify-center p-4"
+                className={`fixed inset-0 z-[1050] flex justify-center ${sheet ? "items-end p-0" : "items-center p-4"}`}
                 onMouseDown={(e) => {
                     if (e.target === e.currentTarget) onClose();
                 }}
             >
                 <div
-                    className={`relative w-full ${sizeClasses[size]}`}
+                    className={`relative w-full ${sheet ? "" : sizeClasses[size]}`}
                     onMouseDown={(e) => e.stopPropagation()}
                 >
-                    {onClose && (
+                    {onClose && !sheet && (
                         <button
                             type="button"
                             onClick={onClose}
@@ -54,7 +76,11 @@ function ModalRoot({ isOpen, onClose, size = "2xl", children, showBackdrop = tru
                         </button>
                     )}
                     <div
-                        className={`bg-surface rounded-3xl shadow-lg w-full border border-border max-h-[90vh] flex flex-col overflow-hidden ${contentClass}`}
+                        className={
+                            sheet
+                                ? `bg-surface rounded-t-3xl shadow-lg w-full border border-border border-b-0 max-h-[85vh] flex flex-col overflow-hidden ${isOpen ? "modal-sheet-enter" : "modal-sheet-exit"}`
+                                : `bg-surface rounded-3xl shadow-lg w-full border border-border max-h-[90vh] flex flex-col overflow-hidden ${contentClass}`
+                        }
                     >
                         {children}
                     </div>
