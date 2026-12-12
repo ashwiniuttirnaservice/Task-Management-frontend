@@ -1,10 +1,12 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import NextLink from "next/link";
 import {
     CheckCircle2,
     Flag,
     FolderOpen,
+    FolderTree,
     Pencil,
     Trash2,
     Users,
@@ -42,7 +44,7 @@ const TYPE_ICONS = {
     other: Box,
 };
 
-export default function TaskCard({ task, onStatus, onEdit, onDelete, isAdmin = false }) {
+export default function TaskCard({ task, onStatus, onEdit, onDelete, onChanged, isAdmin = false }) {
     const bucketKey = cardKeyOf(task); // done | today | upcoming | past(=overdue)
     const overdue = isTaskOverdue(task);
     const done = task.status === "Completed";
@@ -57,6 +59,7 @@ export default function TaskCard({ task, onStatus, onEdit, onDelete, isAdmin = f
         const next = done ? "Pending" : "Completed";
         startTransition(async () => {
             await updateTaskStatus(task._id, next);
+            onChanged?.(); // lets the host page refetch lists / counts
         });
     }
 
@@ -118,20 +121,49 @@ export default function TaskCard({ task, onStatus, onEdit, onDelete, isAdmin = f
                 </p>
             )}
 
-            {/* Row 3: project badge */}
-            <div className="mb-3">
+            {/* Row 3: project badge + module chip */}
+            <div className="mb-3 flex flex-wrap items-center gap-1.5">
                 {task.projectName ? (
-                    <span
-                        className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-0.5 rounded-full"
-                        style={{ background: t.tint, color: t.c1 }}
-                    >
-                        <FolderOpen size={11} />
-                        {task.projectName}
-                    </span>
+                    (() => {
+                        const badge = (
+                            <>
+                                <FolderOpen size={11} />
+                                {task.projectName}
+                            </>
+                        );
+                        const cls = "inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-0.5 rounded-full";
+                        return task.projectId ? (
+                            <NextLink
+                                href={`/projects/${task.projectId}`}
+                                data-testid="task-project-link"
+                                title="Open project"
+                                className={`${cls} hover:opacity-80`}
+                                style={{ background: t.tint, color: t.c1 }}
+                            >
+                                {badge}
+                            </NextLink>
+                        ) : (
+                            <span className={cls} style={{ background: t.tint, color: t.c1 }}>
+                                {badge}
+                            </span>
+                        );
+                    })()
                 ) : (
                     <span className="inline-flex items-center gap-1 text-xs px-2.5 py-0.5 rounded-full border border-dashed border-border text-text-muted italic">
                         <FolderOpen size={11} />
                         No project
+                    </span>
+                )}
+                {task.moduleName && (
+                    <span
+                        data-testid="module-chip"
+                        title={[task.projectName, ...(task.modulePath ?? [])]
+                            .filter(Boolean)
+                            .join(" › ")}
+                        className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-0.5 rounded-full border border-border bg-surface text-text-secondary max-w-full"
+                    >
+                        <FolderTree size={11} className="shrink-0" />
+                        <span className="truncate">{task.moduleName}</span>
                     </span>
                 )}
             </div>

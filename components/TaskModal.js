@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState, useMemo, useTransition, useRef } from "react";
-import { useForm, Controller } from "react-hook-form";
+import { useForm, Controller, useWatch } from "react-hook-form";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useUI } from "@/context/UIContext";
 import { createTask, updateTask, revalidateTasks } from "@/actions/taskActions";
@@ -10,6 +11,9 @@ import { todayISO, initials } from "@/lib/helpers";
 import { taskSchema } from "@/lib/schemas";
 import { splitResources, uploadResourceFiles } from "@/lib/resourceSubmit";
 import ResourcesEditor from "@/components/ResourcesEditor";
+import { moduleTreeQuery } from "@/components/ModuleTree";
+import { descendantOptions, findRoot, validateModuleName, MODULE_NAME_MAX } from "@/lib/moduleTree";
+import { createModule, createSubmodule } from "@/actions/moduleActions";
 import { Modal } from "@/components/Modal";
 import {
     Pencil,
@@ -22,6 +26,7 @@ import {
     RefreshCw,
     Users,
     FolderOpen,
+    FolderTree,
     CalendarDays,
     Paperclip,
     Flag,
@@ -30,6 +35,8 @@ import {
 const DEFAULTS = {
     assignedMembers: [],
     projectName: "",
+    projectId: "",
+    moduleId: "",
     title: "",
     description: "",
     priority: "Medium",
@@ -75,6 +82,7 @@ export default function TaskModal() {
     const {
         taskModalOpen,
         editingTask,
+        taskModalDefaults,
         closeTaskModal,
         showToast,
         teamListForModal = [],
@@ -85,6 +93,9 @@ export default function TaskModal() {
         refetchingProjects,
     } = useUI();
 
+    const queryClient = useQueryClient();
+    // inline "New module" row
+    const [newModule, setNewModule] = useState(null); // null | { name, parentId, error, busy }
     const [serverError, setServerError] = useState(null);
     const [uploadState, setUploadState] = useState(null); // { index, total, percent }
     const [isPending, startTransition] = useTransition();
@@ -105,8 +116,40 @@ export default function TaskModal() {
         handleSubmit,
         control,
         reset,
+        setValue,
         formState: { errors, isDirty },
     } = form;
+
+    // Project -> module cascade. projectId is set when a project is picked; legacy tasks only
+    // have a projectName, so fall back to matching the name in the project list.
+    const watchedProjectId = useWatch({ control, name: "projectId" });
+    const watchedProjectName = useWatch({ control, name: "projectName" });
+    const effectiveProjectId =
+        watchedProjectId ||
+        (watchedProjectName
+            ? (projectListForModal.find((p) => p.name === watchedProjectName)?._id ?? "")
+            : "");
+    const { data: moduleTree = [], isLoading: modulesLoading } = useQuery({
+        ...moduleTreeQuery(effectiveProjectId),
+        enabled: taskModalOpen && !!effectiveProjectId,
+    });
+    // top-level modules only; submodules are picked in their own dropdown below it
+    const moduleOptions = moduleTree;
+
+    async function handleCreateModule() {
+        const name = newModule.name.trim();
+        const problem = validateModuleName(name);
+        if (problem) return setNewModule((m) => ({ ...m, error: problem }));
+        setNewModule((m) => ({ ...m, busy: true, error: "" }));
+        const result = newModule.parentId
+            ? await createSubmodule(newModule.parentId, { name })
+            : await createModule(effectiveProjectId, { name });
+        if (result.error) return setNewModule((m) => ({ ...m, busy: false, error: result.error }));
+        await queryClient.invalidateQueries({ queryKey: ["modules"] });
+        setValue("moduleId", result.data.module._id, { shouldDirty: true }); // select it for this task
+        setNewModule(null);
+        showToast?.(newModule.parentId ? "Submodule created." : "Module created.");
+    }
 
     // Exclude admin from member dropdown
     const eligibleMembers = useMemo(
@@ -138,8 +181,8 @@ export default function TaskModal() {
             if (projectRef.current && !projectRef.current.contains(e.target))
                 setProjectDropOpen(false);
         }
-        document.addEventListener("mousedown", handler);
-        return () => document.removeEventListener("mousedown", handler);
+        document.addEventListener("mousedown", handler, true);
+        return () => document.removeEventListener("mousedown", handler, true);
     }, []);
 
     useEffect(() => {
@@ -149,6 +192,7 @@ export default function TaskModal() {
         setMemberSearch("");
         setProjectSearch("");
         setUploadState(null);
+        setNewModule(null);
         if (editingTask) {
             // assignedMembers may be populated objects or bare id strings
             const members = (editingTask.assignedMembers || []).map((m) =>
@@ -157,6 +201,8 @@ export default function TaskModal() {
             reset({
                 assignedMembers: members,
                 projectName: editingTask.projectName || "",
+                projectId: editingTask.projectId || "",
+                moduleId: editingTask.moduleId || "",
                 title: editingTask.title,
                 description: editingTask.description,
                 priority: editingTask.priority,
@@ -180,16 +226,22 @@ export default function TaskModal() {
                 })),
             });
         } else {
-            reset({ ...DEFAULTS, startDate: todayISO() });
+            reset({ ...DEFAULTS, startDate: todayISO(), ...(taskModalDefaults ?? {}) });
         }
-    }, [taskModalOpen, editingTask, reset]);
+    }, [taskModalOpen, editingTask, taskModalDefaults, reset]);
 
     function onSubmit(data) {
         setServerError(null);
 
         // new files are uploaded after the task is saved; everything else goes in the JSON
         const { newFiles, jsonResources } = splitResources(data.resources);
-        const payload = { ...data, resources: jsonResources };
+        const payload = {
+            ...data,
+            resources: jsonResources,
+            projectId: effectiveProjectId || null,
+            // a module only makes sense inside its project
+            moduleId: effectiveProjectId ? data.moduleId || null : null,
+        };
 
         startTransition(async () => {
             // 1) save the task (links + already-uploaded files)
@@ -201,6 +253,8 @@ export default function TaskModal() {
                 setServerError(result.error);
                 return;
             }
+            // module task-count badges depend on tasks
+            queryClient.invalidateQueries({ queryKey: ["modules"] });
 
             // 2) upload new files straight from the browser to the API
             const taskId = editingTask ? editingTask._id : result.data?.task?._id;
@@ -394,6 +448,9 @@ export default function TaskModal() {
                                                                     );
                                                                 })}
                                                             </ul>
+<div className="flex justify-end px-3 py-1.5 border-t border-border">
+    <button type="button" onClick={() => setMemberDropOpen(false)} className="text-xs font-semibold text-primary hover:underline">Done</button>
+</div>
                                                         </div>
                                                     )}
                                                 </div>
@@ -510,6 +567,8 @@ export default function TaskModal() {
                                                                     type="button"
                                                                     onClick={() => {
                                                                         onChange("");
+                                                                        setValue("projectId", "", { shouldDirty: true });
+                                                                        setValue("moduleId", "", { shouldDirty: true });
                                                                         setProjectDropOpen(false);
                                                                     }}
                                                                     className="w-full flex items-center gap-2.5 px-3 py-2 text-sm hover:bg-primary-light transition-colors text-left text-text-muted italic"
@@ -530,6 +589,9 @@ export default function TaskModal() {
                                                                         type="button"
                                                                         onClick={() => {
                                                                             onChange(p.name);
+                                                                            if (p._id !== effectiveProjectId)
+                                                                                setValue("moduleId", "", { shouldDirty: true });
+                                                                            setValue("projectId", p._id, { shouldDirty: true });
                                                                             setProjectDropOpen(
                                                                                 false
                                                                             );
@@ -564,6 +626,169 @@ export default function TaskModal() {
                                         )}
                                     />
                                 </div>
+
+                                {/* Module + Submodule (depend on the project above) */}
+                                <Controller
+                                    name="moduleId"
+                                    control={control}
+                                    render={({ field: { value, onChange } }) => {
+                                        const root = value ? findRoot(moduleTree, value) : null;
+                                        const subs = descendantOptions(root);
+                                        const subValue = root && value !== root._id ? value : "";
+                                        const noProject = !effectiveProjectId;
+                                        const moduleDisabled = noProject || modulesLoading || moduleTree.length === 0;
+                                        const moduleHint = noProject
+                                            ? "Select a project first"
+                                            : modulesLoading
+                                              ? "Loading modules…"
+                                              : moduleTree.length === 0
+                                                ? "This project has no modules yet"
+                                                : "No module";
+                                        const startNew = (parent) =>
+                                            setNewModule({
+                                                name: "",
+                                                parentId: parent?._id ?? "",
+                                                parentName: parent?.name ?? "",
+                                                error: "",
+                                                busy: false,
+                                            });
+                                        // the module/submodule a new submodule would go inside: the picked submodule, else the module
+                                        const subParent = subValue ? subs.find((x) => x._id === subValue) : root;
+                                        return (
+                                            <>
+                                                <div>
+                                                    <div className="flex items-center justify-between mb-1.5">
+                                                        <label
+                                                            className="block text-xs font-semibold text-text-secondary"
+                                                            htmlFor="task-module"
+                                                        >
+                                                            <FolderTree size={11} className="inline -mt-0.5 mr-1" />
+                                                            Module
+                                                        </label>
+                                                        <button
+                                                            type="button"
+                                                            disabled={noProject || !!newModule}
+                                                            onClick={() => startNew(null)}
+                                                            title={noProject ? "Select a project first" : "Create a module in this project"}
+                                                            className="text-xs font-semibold text-primary hover:underline disabled:opacity-40 disabled:no-underline disabled:cursor-not-allowed"
+                                                        >
+                                                            + New module
+                                                        </button>
+                                                    </div>
+                                                    <select
+                                                        id="task-module"
+                                                        value={root?._id ?? ""}
+                                                        disabled={moduleDisabled}
+                                                        onChange={(e) => onChange(e.target.value)}
+                                                        className={`${inputCls(false)} disabled:opacity-60 disabled:cursor-not-allowed`}
+                                                    >
+                                                        <option value="">{moduleHint}</option>
+                                                        {moduleOptions.map((m) => (
+                                                            <option key={m._id} value={m._id}>
+                                                                {m.name}
+                                                            </option>
+                                                        ))}
+                                                    </select>
+                                                </div>
+
+                                                <div>
+                                                    <div className="flex items-center justify-between mb-1.5">
+                                                        <label
+                                                            className="block text-xs font-semibold text-text-secondary"
+                                                            htmlFor="task-submodule"
+                                                        >
+                                                            <FolderTree size={11} className="inline -mt-0.5 mr-1" />
+                                                            Submodule
+                                                        </label>
+                                                        <button
+                                                            type="button"
+                                                            disabled={!root || !!newModule}
+                                                            onClick={() => startNew(subParent)}
+                                                            title={root ? `Create a submodule inside "${subParent?.name}"` : "Select a module first"}
+                                                            className="text-xs font-semibold text-primary hover:underline disabled:opacity-40 disabled:no-underline disabled:cursor-not-allowed"
+                                                        >
+                                                            + New submodule
+                                                        </button>
+                                                    </div>
+                                                    <select
+                                                        id="task-submodule"
+                                                        value={subValue}
+                                                        disabled={!root || subs.length === 0}
+                                                        onChange={(e) => onChange(e.target.value || root._id)}
+                                                        className={`${inputCls(false)} disabled:opacity-60 disabled:cursor-not-allowed`}
+                                                    >
+                                                        <option value="">
+                                                            {!root
+                                                                ? "Select a module first"
+                                                                : subs.length === 0
+                                                                  ? "This module has no submodules yet"
+                                                                  : "No submodule"}
+                                                        </option>
+                                                        {subs.map((m) => (
+                                                            <option key={m._id} value={m._id}>
+                                                                {"\u00A0\u00A0".repeat(m.depth - 1) + (m.depth > 1 ? "↳ " : "") + m.name}
+                                                            </option>
+                                                        ))}
+                                                    </select>
+                                                </div>
+                                            </>
+                                        );
+                                    }}
+                                />
+
+                                {newModule && (
+                                    <div className="sm:col-span-2 rounded-xl border border-primary/30 bg-primary-light/40 p-3 space-y-2">
+                                        <p className="text-xs font-semibold text-text-secondary">
+                                            {newModule.parentId
+                                                ? `New submodule inside "${newModule.parentName}"`
+                                                : "New module"}
+                                        </p>
+                                        <input
+                                            autoFocus
+                                            type="text"
+                                            aria-label={newModule.parentId ? "New submodule name" : "New module name"}
+                                            placeholder={newModule.parentId ? "Submodule name" : "Module name"}
+                                            value={newModule.name}
+                                            maxLength={MODULE_NAME_MAX + 20}
+                                            onChange={(e) =>
+                                                setNewModule((m) => ({ ...m, name: e.target.value, error: "" }))
+                                            }
+                                            onKeyDown={(e) => {
+                                                if (e.key === "Enter") {
+                                                    e.preventDefault(); // don't submit the task form
+                                                    handleCreateModule();
+                                                } else if (e.key === "Escape") {
+                                                    e.preventDefault();
+                                                    e.stopPropagation(); // don't close the whole modal
+                                                    setNewModule(null);
+                                                }
+                                            }}
+                                            className={inputCls(newModule.error)}
+                                        />
+                                        {newModule.error && (
+                                            <p className="text-xs text-danger" role="alert">
+                                                {newModule.error}
+                                            </p>
+                                        )}
+                                        <div className="flex justify-end gap-2">
+                                            <button
+                                                type="button"
+                                                onClick={() => setNewModule(null)}
+                                                className="px-3 py-1.5 rounded-lg text-xs font-semibold text-text-secondary hover:bg-border/50"
+                                            >
+                                                Cancel
+                                            </button>
+                                            <button
+                                                type="button"
+                                                disabled={newModule.busy}
+                                                onClick={handleCreateModule}
+                                                className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-primary text-white hover:bg-primary-dark disabled:opacity-60"
+                                            >
+                                                {newModule.busy ? "Creating…" : "Create & select"}
+                                            </button>
+                                        </div>
+                                    </div>
+                                )}
                             </div>
                         </Section>
 

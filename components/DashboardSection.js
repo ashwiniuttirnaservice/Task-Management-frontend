@@ -1,4 +1,5 @@
 import Link from "next/link";
+import DashboardModules from "@/components/DashboardModules";
 import { computeStats, formatDate, isOverdue } from "@/lib/helpers";
 import { Layers, CheckCircle2, Hourglass, RefreshCw, ArrowRight } from "lucide-react";
 
@@ -262,6 +263,7 @@ export default function DashboardSection({ initialTasks = [], initialTeam = [] }
                     </table>
                 </div>
             </div>
+            <DashboardModules />
         </section>
     );
 }

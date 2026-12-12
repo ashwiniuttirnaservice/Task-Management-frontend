@@ -4,7 +4,8 @@ import { useState, useRef, useEffect } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { useUI } from "@/context/UIContext";
 import { useAuth } from "@/context/AuthContext";
-import { Menu, Search, Plus, UserCircle, LogOut } from "lucide-react";
+import Link from "next/link";
+import { Menu, Search, Plus, UserCircle, LogOut, ListChecks } from "lucide-react";
 
 const SECTION_TITLES = {
     "/dashboard": ["Dashboard Overview", "Track your team's work, deadlines and daily progress"],
@@ -24,7 +25,11 @@ export default function Topbar() {
 
     const pathname = usePathname();
     const router = useRouter();
-    const [title, subtitle] = SECTION_TITLES[pathname] ?? ["TaskPilot", ""];
+    const [title, subtitle] =
+        SECTION_TITLES[pathname] ??
+        (pathname.startsWith("/projects/")
+            ? ["Project", "Modules and tasks"]
+            : ["TaskPilot", ""]);
 
     // Close dropdown on outside click
     useEffect(() => {
@@ -73,6 +78,27 @@ export default function Topbar() {
             {/* Right actions */}
             <div className="ml-auto flex items-center gap-2">
                 {/* Search */}
+
+                {/* Quick link to the task list */}
+                {(() => {
+                    const href = isAdmin ? "/tasks" : "/my-tasks";
+                    const active = pathname === href;
+                    return (
+                        <Link
+                            href={href}
+                            title={isAdmin ? "All tasks" : "My tasks"}
+                            aria-label={isAdmin ? "Open task list" : "Open my tasks"}
+                            data-testid="topbar-tasks-link"
+                            className={`w-9 h-9 rounded-xl border flex items-center justify-center transition-colors ${
+                                active
+                                    ? "border-primary bg-primary-light text-primary"
+                                    : "border-border bg-surface text-text-secondary hover:bg-primary-light hover:text-primary hover:border-primary"
+                            }`}
+                        >
+                            <ListChecks size={18} />
+                        </Link>
+                    );
+                })()}
 
                 {/* Add Task button (admin) */}
                 {isAdmin && (

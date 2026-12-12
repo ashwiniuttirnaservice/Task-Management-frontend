@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useMemo, useTransition, useEffect, useRef } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueries, useQueryClient } from "@tanstack/react-query";
 import { useUI } from "@/context/UIContext";
 import { useAuth } from "@/context/AuthContext";
 import { deleteTask } from "@/actions/taskActions";
@@ -11,6 +11,8 @@ import { exportTasksToExcel } from "@/lib/excelExport";
 import { confirmDelete } from "@/lib/confirm";
 import { bucketOf, BUCKET_META, STATUS_META, PRIORITY_CLS } from "@/lib/taskTheme";
 import MultiSelectFilter from "@/components/MultiSelectFilter";
+import { moduleTreeQuery } from "@/components/ModuleTree";
+import { flattenTree } from "@/lib/moduleTree";
 import TaskCard from "@/components/TaskCard";
 import TaskTabs from "@/components/TaskTabs";
 import FilterChip from "@/components/FilterChip";
@@ -87,6 +89,7 @@ export default function TasksSection({
     const [filterMemberStatus, setFilterMemberStatus] = useState(""); // "" | active | inactive
     const [filterPriority, setFilterPriority] = useState([]); // multi-select
     const [filterStatus, setFilterStatus] = useState([]); // multi-select
+    const [filterModule, setFilterModule] = useState(""); // single module id ("" = any); includes submodules
 
     const eligibleTeam = useMemo(
         () => initialTeam.filter((m) => m.role !== "admin"),
@@ -125,6 +128,54 @@ export default function TasksSection({
         }
     }
 
+    // Module options: one group per project. Trees load lazily — only once the filter panel has
+    // been opened or a module is already selected.
+    const loadModules = filtersOpen || !!filterModule;
+    const moduleResults = useQueries({
+        queries: initialProjects.map((p) => ({
+            ...moduleTreeQuery(p._id),
+            enabled: loadModules,
+        })),
+    });
+    const moduleResultsKey = moduleResults.map((r) => r.dataUpdatedAt).join(",");
+    const moduleGroups = useMemo(
+        () =>
+            initialProjects
+                .map((p, i) => ({
+                    project: p,
+                    modules: flattenTree(moduleResults[i]?.data ?? []),
+                }))
+                .filter((g) => g.modules.length > 0),
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [initialProjects, moduleResultsKey]
+    );
+    // id -> { path, projectName } for chips and for dropping a module when its project is deselected
+    const moduleMeta = useMemo(() => {
+        const map = {};
+        moduleGroups.forEach((g) =>
+            g.modules.forEach((m) => {
+                map[m._id] = { path: m.path, projectName: g.project.name };
+            })
+        );
+        return map;
+    }, [moduleGroups]);
+    const visibleModuleGroups = useMemo(
+        () =>
+            filterProjects.length
+                ? moduleGroups.filter((g) => filterProjects.includes(g.project.name))
+                : moduleGroups,
+        [moduleGroups, filterProjects]
+    );
+
+    function handleProjects(next) {
+        setFilterProjects(next);
+        // a module whose project is no longer selected would silently return nothing
+        const meta = moduleMeta[filterModule];
+        if (filterModule && next.length && meta && !next.includes(meta.projectName)) {
+            setFilterModule("");
+        }
+    }
+
     // Debounce search
     const searchDebounceRef = useRef(null);
     const [debouncedSearch, setDebouncedSearch] = useState("");
@@ -141,6 +192,7 @@ export default function TasksSection({
         {
             members: filterMembers,
             projects: filterProjects,
+            moduleId: filterModule,
             memberStatus: filterMemberStatus,
             priority: filterPriority,
             status: filterStatus,
@@ -155,6 +207,7 @@ export default function TasksSection({
                 members: filterMembers,
                 // project names are URI-encoded so a comma inside a name can't split the list
                 projects: filterProjects.map(encodeURIComponent),
+                moduleId: filterModule, // backend expands to all descendants
                 memberStatus: filterMemberStatus,
                 priority: filterPriority,
                 status: filterStatus,
@@ -173,7 +226,8 @@ export default function TasksSection({
         } else if (key.startsWith("project:")) {
             const name = key.slice("project:".length);
             setFilterProjects((prev) => prev.filter((x) => x !== name));
-        } else if (key === "memberStatus") setFilterMemberStatus("");
+        } else if (key === "module") setFilterModule("");
+        else if (key === "memberStatus") setFilterMemberStatus("");
         else if (key.startsWith("priority:"))
             setFilterPriority((prev) => prev.filter((x) => x !== key.slice(9)));
         else if (key.startsWith("status:"))
@@ -189,6 +243,7 @@ export default function TasksSection({
         setDebouncedSearch("");
         setFilterMembers([]);
         setFilterProjects([]);
+        setFilterModule("");
         setFilterMemberStatus("");
         setFilterPriority([]);
         setFilterStatus([]);
@@ -209,6 +264,10 @@ export default function TasksSection({
             label: `Member: ${memberNameById[id] ?? id}`,
         })),
         ...filterProjects.map((name) => ({ key: `project:${name}`, label: `Project: ${name}` })),
+        filterModule && {
+            key: "module",
+            label: `Module: ${moduleMeta[filterModule]?.path ?? "selected module"}`,
+        },
         filterMemberStatus && {
             key: "memberStatus",
             label: `Members: ${filterMemberStatus === "active" ? "Active" : "Inactive"}`,
@@ -239,6 +298,7 @@ export default function TasksSection({
         search,
         filterMembers,
         filterProjects,
+        filterModule,
         filterMemberStatus,
         filterPriority,
         filterStatus,
@@ -347,7 +407,7 @@ export default function TasksSection({
 
                 {/* Filter accordion */}
                 {filtersOpen && (
-                    <div className="mt-2 pt-2 border-t border-border grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <div className="mt-2 pt-2 border-t border-border grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
                         <MultiSelectFilter
                             label="Team Members"
                             options={memberOptions}
@@ -362,11 +422,45 @@ export default function TasksSection({
                             label="Projects"
                             options={projectOptions}
                             value={filterProjects}
-                            onChange={setFilterProjects}
+                            onChange={handleProjects}
                             placeholder="All Projects"
                             searchPlaceholder="Search projects…"
                             emptyText="No projects created yet."
                         />
+                        <div>
+                            <label
+                                htmlFor="task-filter-module"
+                                className="block text-[11px] font-semibold text-text-secondary uppercase tracking-wide mb-1"
+                            >
+                                Module
+                            </label>
+                            <select
+                                id="task-filter-module"
+                                className={selectCls}
+                                value={filterModule}
+                                onChange={(e) => setFilterModule(e.target.value)}
+                                title="Includes tasks in submodules"
+                            >
+                                <option value="">
+                                    {moduleResults.some((r) => r.isLoading)
+                                        ? "Loading modules…"
+                                        : visibleModuleGroups.length === 0
+                                          ? "No modules yet"
+                                          : "All Modules"}
+                                </option>
+                                {visibleModuleGroups.map((g) => (
+                                    <optgroup key={g.project._id} label={g.project.name}>
+                                        {g.modules.map((m) => (
+                                            <option key={m._id} value={m._id}>
+                                                {"\u00A0\u00A0\u00A0".repeat(m.depth) +
+                                                    (m.depth ? "↳ " : "") +
+                                                    m.name}
+                                            </option>
+                                        ))}
+                                    </optgroup>
+                                ))}
+                            </select>
+                        </div>
                         <div>
                             <label className="block text-[11px] font-semibold text-text-secondary uppercase tracking-wide mb-1">
                                 Member Status

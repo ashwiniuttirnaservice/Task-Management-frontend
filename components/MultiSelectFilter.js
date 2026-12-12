@@ -31,8 +31,8 @@ export default function MultiSelectFilter({
         function handler(e) {
             if (ref.current && !ref.current.contains(e.target)) setOpen(false);
         }
-        document.addEventListener("mousedown", handler);
-        return () => document.removeEventListener("mousedown", handler);
+        document.addEventListener("mousedown", handler, true);
+        return () => document.removeEventListener("mousedown", handler, true);
     }, [open]);
 
     const filtered = useMemo(
@@ -153,6 +153,9 @@ export default function MultiSelectFilter({
                             );
                         })}
                     </ul>
+<div className="flex justify-end px-3 py-1.5 border-t border-border">
+    <button type="button" onClick={() => setOpen(false)} className="text-xs font-semibold text-primary hover:underline">Done</button>
+</div>
                 </div>
             )}
         </div>
