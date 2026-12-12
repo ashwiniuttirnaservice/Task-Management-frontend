@@ -8,7 +8,7 @@ import { bucketOf, BUCKET_META, STATUS_META, PRIORITY_CLS } from "@/lib/taskThem
 import TaskCard from "@/components/TaskCard";
 import TaskTabs from "@/components/TaskTabs";
 import FilterChip from "@/components/FilterChip";
-import { Search, X, ClipboardX, Loader2, Flag } from "lucide-react";
+import { Search, X, ClipboardX, Loader2, Flag, FolderTree, FolderOpen } from "lucide-react";
 import Pagination from "@/components/Pagination";
 export default function EmployeeTasksSection({ initialTasks = [] }) {
     const { setStatusModalTask, statusModalTask } = useUI();
@@ -25,6 +25,8 @@ export default function EmployeeTasksSection({ initialTasks = [] }) {
     const [search, setSearch] = useState("");
     const [filterPriority, setFilterPriority] = useState([]); // multi-select
     const [filterStatus, setFilterStatus] = useState([]); // multi-select
+    const [filterModule, setFilterModule] = useState(""); // module id ("" = any)
+    const [filterProject, setFilterProject] = useState(""); // project name ("" = any)
 
     const searchDebounceRef = useRef(null);
     const [debouncedSearch, setDebouncedSearch] = useState("");
@@ -37,7 +39,13 @@ export default function EmployeeTasksSection({ initialTasks = [] }) {
 
     const queryKey = [
         "my-tasks",
-        { priority: filterPriority, status: filterStatus, search: debouncedSearch },
+        {
+            priority: filterPriority,
+            status: filterStatus,
+            moduleId: filterModule,
+            project: filterProject,
+            search: debouncedSearch,
+        },
     ];
 
     const { data: queryData, isFetching } = useQuery({
@@ -46,6 +54,8 @@ export default function EmployeeTasksSection({ initialTasks = [] }) {
             api.getTasks({
                 priority: filterPriority,
                 status: filterStatus,
+                moduleId: filterModule,
+                projects: filterProject ? [encodeURIComponent(filterProject)] : [],
                 search: debouncedSearch,
             }),
         initialData: { tasks: initialTasks },
@@ -53,6 +63,47 @@ export default function EmployeeTasksSection({ initialTasks = [] }) {
     });
 
     const tasks = queryData?.tasks ?? initialTasks;
+
+    // Module options come from the employee's own tasks (no extra requests). They accumulate so
+    // the list doesn't shrink while a module filter is active.
+    const [knownModules, setKnownModules] = useState({});
+    useEffect(() => {
+        setKnownModules((prev) => {
+            let next = prev;
+            for (const t of [...initialTasks, ...tasks]) {
+                if (t.moduleId && !next[t.moduleId]) {
+                    next = {
+                        ...next,
+                        [t.moduleId]: {
+                            id: t.moduleId,
+                            label: (t.modulePath ?? [t.moduleName]).join(" / "),
+                            project: t.projectName || "No project",
+                        },
+                    };
+                }
+            }
+            return next;
+        });
+    }, [tasks, initialTasks]);
+    // Project options: projects of the employee's own tasks (accumulated like the modules)
+    const [knownProjects, setKnownProjects] = useState([]);
+    useEffect(() => {
+        setKnownProjects((prev) => {
+            const names = new Set(prev);
+            [...initialTasks, ...tasks].forEach((t) => t.projectName && names.add(t.projectName));
+            return names.size === prev.length ? prev : [...names].sort((a, b) => a.localeCompare(b));
+        });
+    }, [tasks, initialTasks]);
+
+    const moduleGroups = useMemo(() => {
+        const g = {};
+        Object.values(knownModules)
+            .filter((m) => !filterProject || m.project === filterProject)
+            .forEach((m) => (g[m.project] ??= []).push(m));
+        return Object.entries(g)
+            .sort(([a], [b]) => a.localeCompare(b))
+            .map(([project, mods]) => [project, mods.sort((a, b) => a.label.localeCompare(b.label))]);
+    }, [knownModules, filterProject]);
 
     function clearFilter(key) {
         if (key === "priority") setFilterPriority([]);
@@ -68,6 +119,8 @@ export default function EmployeeTasksSection({ initialTasks = [] }) {
         setDebouncedSearch("");
         setFilterPriority([]);
         setFilterStatus([]);
+        setFilterModule("");
+        setFilterProject("");
     }
 
     const activeFilters = [
@@ -100,7 +153,7 @@ export default function EmployeeTasksSection({ initialTasks = [] }) {
 
     useEffect(() => {
         setTaskPage(1);
-    }, [activeTab, search, filterPriority, filterStatus]);
+    }, [activeTab, search, filterPriority, filterStatus, filterModule, filterProject]);
 
     const taskTotalPages = Math.max(1, Math.ceil(activeList.length / taskPageSize));
     useEffect(() => {
@@ -121,6 +174,57 @@ export default function EmployeeTasksSection({ initialTasks = [] }) {
                             </span>
                         </h2>
                     </div>
+
+                    {knownProjects.length > 0 && (
+                        <div className="flex items-center gap-2 bg-surface border border-border rounded-xl px-3 py-2 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 transition-all">
+                            <FolderOpen size={14} className="text-text-muted shrink-0" />
+                            <select
+                                id="my-tasks-project"
+                                aria-label="Filter by project"
+                                value={filterProject}
+                                onChange={(e) => {
+                                    const next = e.target.value;
+                                    setFilterProject(next);
+                                    // a module from another project no longer applies
+                                    if (filterModule && next && knownModules[filterModule]?.project !== next) {
+                                        setFilterModule("");
+                                    }
+                                }}
+                                className="border-none bg-transparent outline-none text-sm text-text-primary max-w-[180px]"
+                            >
+                                <option value="">All Projects</option>
+                                {knownProjects.map((n) => (
+                                    <option key={n} value={n}>
+                                        {n}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+                    )}
+
+                    {moduleGroups.length > 0 && (
+                        <div className="flex items-center gap-2 bg-surface border border-border rounded-xl px-3 py-2 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 transition-all">
+                            <FolderTree size={14} className="text-text-muted shrink-0" />
+                            <select
+                                id="my-tasks-module"
+                                aria-label="Filter by module"
+                                value={filterModule}
+                                onChange={(e) => setFilterModule(e.target.value)}
+                                className="border-none bg-transparent outline-none text-sm text-text-primary max-w-[220px]"
+                            >
+                                <option value="">All Modules</option>
+                                {moduleGroups.map(([project, mods]) => (
+                                    <optgroup key={project} label={project}>
+                                        {mods.map((m) => (
+                                            <option key={m.id} value={m.id}>
+                                                {m.label}
+                                            </option>
+                                        ))}
+                                    </optgroup>
+                                ))}
+                            </select>
+                        </div>
+                    )}
 
                     <div className="flex items-center gap-2 bg-surface border border-border rounded-xl px-3 py-2 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 transition-all min-w-[200px]">
                         <Search size={14} className="text-text-muted shrink-0" />
@@ -143,15 +247,31 @@ export default function EmployeeTasksSection({ initialTasks = [] }) {
                     </div>
                 </div>
 
-                {search && (
+                {(search || filterModule || filterProject) && (
                     <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                        <FilterChip
-                            label={`"${search}"`}
-                            onRemove={() => {
-                                setSearch("");
-                                setDebouncedSearch("");
-                            }}
-                        />
+                        {search && (
+                            <FilterChip
+                                label={`"${search}"`}
+                                onRemove={() => {
+                                    setSearch("");
+                                    setDebouncedSearch("");
+                                }}
+                            />
+                        )}
+                        {filterProject && (
+                            <FilterChip
+                                label={`Project: ${filterProject}`}
+                                onRemove={() => {
+                                    setFilterProject("");
+                                }}
+                            />
+                        )}
+                        {filterModule && (
+                            <FilterChip
+                                label={`Module: ${knownModules[filterModule]?.label ?? "selected"}`}
+                                onRemove={() => setFilterModule("")}
+                            />
+                        )}
                     </div>
                 )}
             </div>

@@ -1,12 +1,14 @@
 "use client";
 
 import { useState } from "react";
+import NextLink from "next/link";
 import {
     Pencil,
     Trash2,
     CalendarDays,
     Hash,
     Users,
+    FolderTree,
     Paperclip,
     Link,
     ArrowRight,
@@ -129,7 +131,13 @@ export default function ProjectCard({ project, isAdmin, onEdit, onDelete }) {
 
                 {/* ── Row 2: name + description ── */}
                 <h3 className="text-sm font-semibold text-text-primary leading-snug mb-1">
-                    {project.name}
+                    <NextLink
+                        href={`/projects/${project._id}`}
+                        className="hover:text-primary hover:underline underline-offset-2"
+                        title="Open modules & tasks"
+                    >
+                        {project.name}
+                    </NextLink>
                 </h3>
                 <p className="text-xs text-text-muted mb-3 leading-relaxed line-clamp-2 min-h-[2rem]">
                     {project.description || <span className="italic">No description</span>}
@@ -162,6 +170,20 @@ export default function ProjectCard({ project, isAdmin, onEdit, onDelete }) {
                             member{members.length !== 1 ? "s" : ""}
                         </span>
                     </span>
+                    <span className="w-px h-3 bg-border shrink-0" />
+                    <NextLink
+                        href={`/projects/${project._id}`}
+                        className="flex items-center gap-1 font-semibold text-primary hover:underline underline-offset-2"
+                        data-testid="module-count"
+                        title="Open the module tree"
+                    >
+                        <FolderTree size={11} />
+                        <span>{project.moduleCount ?? 0}</span>
+                        <span>
+                            module{project.moduleCount === 1 ? "" : "s"}
+                        </span>
+                        <ArrowRight size={10} />
+                    </NextLink>
                     <span className="w-px h-3 bg-border shrink-0" />
                     <span className="flex items-center gap-1">
                         <Paperclip size={11} style={{ color: t.color }} />

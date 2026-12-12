@@ -39,9 +39,17 @@ export function UIProvider({ children }) {
     // ---- Task modal ----
     const [taskModalOpen, setTaskModalOpen] = useState(false);
     const [editingTask, setEditingTask] = useState(null);
+    // pre-filled values for the NEXT "add task" ({ projectName, projectId, moduleId })
+    const [taskModalDefaults, setTaskModalDefaults] = useState(null);
 
     const openAddModal = useCallback(() => {
         setEditingTask(null);
+        setTaskModalOpen(true);
+    }, []);
+    // separate from openAddModal because Topbar passes the click event to that one
+    const openAddModalWith = useCallback((defaults) => {
+        setEditingTask(null);
+        setTaskModalDefaults(defaults ?? null);
         setTaskModalOpen(true);
     }, []);
     const openEditModal = useCallback((task) => {
@@ -51,6 +59,7 @@ export function UIProvider({ children }) {
     const closeTaskModal = useCallback(() => {
         setTaskModalOpen(false);
         setEditingTask(null);
+        setTaskModalDefaults(null);
     }, []);
 
     // ---- Status modal ----
@@ -137,6 +146,8 @@ export function UIProvider({ children }) {
         openAddModal,
         openEditModal,
         closeTaskModal,
+        taskModalDefaults,
+        openAddModalWith,
         statusModalTask,
         setStatusModalTask,
         teamModalOpen,

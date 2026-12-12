@@ -32,13 +32,18 @@ client-nextjs/
 │       ├── my-tasks/          # Employee: own task list
 │       └── profile/           # Employee: own profile
 ├── components/                # UI components (all client unless noted)
-├── actions/                   # Server Actions (taskActions, teamActions, projectActions)
+├── actions/                   # Server Actions (taskActions, teamActions, projectActions, moduleActions)
 ├── context/                   # AuthContext, UIContext, AppContext
 ├── lib/
 │   ├── serverApi.js           # Server-side fetch helper (RSC)
 │   ├── api.js                 # Axios client (browser)
 │   ├── schemas.js             # Zod validation schemas
 │   ├── helpers.js             # Date, initials, etc.
+│   ├── moduleTree.js          # Pure tree helpers (pathTo, statsOf, flattenTree, normalizeView …)
+│   ├── taskSummary.js         # summarizeTasks + status/assignee filter helpers (module page)
+│   ├── taskTheme.js           # Task bucket/status colours, isTaskOverdue
+│   ├── useStoredState.js      # SSR-safe localStorage hook
+│   ├── useMediaQuery.js       # matchMedia hook (hydration-safe)
 │   └── excelExport.js         # xlsx export utility
 └── docs/                      # This folder
 ```
@@ -64,4 +69,15 @@ Tailwind is extended with the following semantic color tokens (defined in `tailw
 
 `primary`, `primary-dark`, `primary-light`, `teal`, `teal-light`, `amber`, `amber-light`, `blue`, `blue-light`, `danger`, `danger-light`, `surface`, `bg`, `border`, `text-primary`, `text-secondary`, `text-muted`
 
-Dark mode uses `body.dark-mode` to swap the CSS var values.
+Dark mode uses `body.dark-mode` to swap the CSS var values. Note: the Tailwind colour tokens in `tailwind.config.js` are fixed hex values, so components styled with them (cards, header, Topbar) stay light in dark mode; only the page background and plain-CSS elements follow `body.dark-mode`.
+
+## localStorage keys
+
+| Key                       | Values                                  | Used by                                  |
+| ------------------------- | --------------------------------------- | ---------------------------------------- |
+| `taskpilot_theme`         | `light` \| `dark`                       | `UIContext`                              |
+| `taskpilot_module_view`   | `tree` \| `path` \| `cards` \| `diagram` | Project page: remembered module view     |
+| `taskpilot_module_panel`  | `open` \| `closed`                      | Project page: Modules panel (≥ 1024px)   |
+| `taskpilot_task_layout`   | `cards` \| `list`                       | Project page: task layout                |
+
+Invalid stored values are ignored.

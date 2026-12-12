@@ -60,3 +60,30 @@
 .modal-content-exit {
     animation: modalSlideOut 0.3s cubic-bezier(0.4, 0, 0.2, 1) forwards;
 }
+
+/* Bottom sheet (Modal placement="bottom") */
+@keyframes modalSheetIn {
+    from {
+        transform: translateY(100%);
+    }
+    to {
+        transform: translateY(0);
+    }
+}
+
+@keyframes modalSheetOut {
+    from {
+        transform: translateY(0);
+    }
+    to {
+        transform: translateY(100%);
+    }
+}
+
+.modal-sheet-enter {
+    animation: modalSheetIn 0.3s cubic-bezier(0.32, 0.72, 0, 1) forwards;
+}
+
+.modal-sheet-exit {
+    animation: modalSheetOut 0.3s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}

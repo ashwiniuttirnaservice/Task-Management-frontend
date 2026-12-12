@@ -7,6 +7,9 @@ import { Loader2 } from "lucide-react";
 
 const ADMIN_ONLY_PATHS = ["/dashboard", "/members", "/projects", "/reports", "/tasks"];
 
+// Employees may open a single project page (/projects/<id>, read-only) but not the projects list.
+const EMPLOYEE_ALLOWED = [/^\/projects\/[^/]+/];
+
 export default function AuthGuard({ children }) {
     const { isAuthenticated, isAdmin, authLoading } = useAuth();
     const router = useRouter();
@@ -18,7 +21,11 @@ export default function AuthGuard({ children }) {
             router.replace("/login");
             return;
         }
-        if (!isAdmin && ADMIN_ONLY_PATHS.some((p) => pathname.startsWith(p))) {
+        if (
+            !isAdmin &&
+            ADMIN_ONLY_PATHS.some((p) => pathname.startsWith(p)) &&
+            !EMPLOYEE_ALLOWED.some((re) => re.test(pathname))
+        ) {
             router.replace("/my-tasks");
         }
     }, [isAuthenticated, isAdmin, authLoading, pathname, router]);

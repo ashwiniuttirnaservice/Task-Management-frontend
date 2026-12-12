@@ -155,7 +155,25 @@ API enforces the same roles independently:
 
 ---
 
-## 8. Global Search Flow
+## 8. Project Page — Modules Flow
+
+```
+/projects/[id]?module=<id>&view=<view>
+  ├─ RSC loads project + module tree + team + projects  (employees allowed, read-only)
+  ├─ no ?view and a stored view ≠ tree  →  router.replace(?view=stored)   (Back does not loop)
+  ├─ ?module selects a node → tasks query ["tasks","project",id,module]
+  │       (API includes all descendant submodules; employees get only their own)
+  ├─ view switcher / module click → router.push (view change also writes taskpilot_module_view)
+  ├─ ≥ 1024px: Tree column or Modules panel      < 1024px: "Modules" button → bottom sheet
+  ├─ summary chips + Assignee select filter the loaded tasks (local state, reset on module change)
+  └─ task/status modal closes → invalidate ["tasks"] and ["modules"] so counts update everywhere
+```
+
+Admin edits happen in the Tree menu (server actions in `actions/moduleActions.js` → `/projects/:id/modules`, `/modules/:id/...`); the task form has Module + Submodule selects and "+ New module / submodule" inline creation.
+
+---
+
+## 9. Global Search Flow
 
 ```
 User types in Topbar search input

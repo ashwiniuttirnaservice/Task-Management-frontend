@@ -7,6 +7,7 @@ import { api } from "@/lib/api";
 import { formatDate, isOverdue, computeStats } from "@/lib/helpers";
 import { exportTasksToExcel } from "@/lib/excelExport";
 import { FileSpreadsheet, Printer, AlertTriangle } from "lucide-react";
+import ModuleReport from "@/components/ModuleReport";
 
 const PRIORITY_CLS = {
     High: "bg-danger-light text-danger border border-danger/20",
@@ -228,6 +229,8 @@ export default function ReportsSection({ initialData = null }) {
                     </div>
                 </div>
             </div>
+
+            <ModuleReport />
         </section>
     );
 }
