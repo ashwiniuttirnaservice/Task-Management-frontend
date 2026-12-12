@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronRight, Minus, Plus } from "lucide-react";
 import { countNodes, statsOf } from "@/lib/moduleTree";
+import OverdueBadge from "@/components/OverdueBadge";
 
 // Org-chart connectors drawn with CSS borders only (no SVG / chart library).
 const CSS = `
@@ -22,7 +23,7 @@ const CSS = `
 `;
 
 function DiagramNode({ node, selected, onSelect, collapsed, toggle }) {
-    const { total, done, pct } = statsOf(node);
+    const { total, done, overdue, pct } = statsOf(node);
     const kids = node.children ?? [];
     const isCollapsed = collapsed.has(node._id);
     const isSelected = selected === node._id;
@@ -40,13 +41,18 @@ function DiagramNode({ node, selected, onSelect, collapsed, toggle }) {
                     type="button"
                     onClick={() => onSelect(node._id)}
                     aria-pressed={isSelected}
-                    aria-label={`${node.name}, ${done} of ${total} tasks done`}
+                    aria-label={`${node.name}, ${done} of ${total} tasks done${overdue ? `, ${overdue} overdue` : ""}`}
                     className="block w-full text-left"
                 >
                     <span className="block text-xs font-semibold text-text-primary truncate">{node.name}</span>
                     <span className="block text-[11px] text-text-secondary" data-testid="diagram-stats">
                         {done}/{total} done
                     </span>
+                    {overdue > 0 && (
+                        <span className="mt-0.5 block">
+                            <OverdueBadge count={overdue} />
+                        </span>
+                    )}
                     <span className="mt-1 block h-1 rounded-full bg-border overflow-hidden">
                         <span
                             className="block h-full rounded-full bg-primary"
@@ -248,7 +254,8 @@ export default function ModuleDiagramView({ tree, selected, onSelect, projectNam
 
     const total = tree.reduce((n, m) => n + (m.taskCount ?? 0), 0);
     const done = tree.reduce((n, m) => n + Math.min(m.doneCount ?? 0, m.taskCount ?? 0), 0);
-    const root = { _id: "__project__", name: projectName, color: "#64748b", taskCount: total, doneCount: done, children: tree };
+    const overdueTotal = tree.reduce((n, m) => n + (m.overdueCount ?? 0), 0);
+    const root = { _id: "__project__", name: projectName, color: "#64748b", taskCount: total, doneCount: done, overdueCount: overdueTotal, children: tree };
 
     const btn =
         "inline-flex items-center justify-center min-h-[36px] lg:min-h-[28px] min-w-[36px] lg:min-w-[28px] px-2 rounded-lg border border-border bg-surface text-xs font-semibold text-text-secondary hover:text-primary hover:border-primary disabled:opacity-40 disabled:pointer-events-none";

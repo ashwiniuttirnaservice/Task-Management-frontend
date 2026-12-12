@@ -1,6 +1,7 @@
 "use client";
 
 import { findNode, countNodes, statsOf } from "@/lib/moduleTree";
+import OverdueBadge from "@/components/OverdueBadge";
 
 const MAX_LEVELS = 3; // card levels shown; anything deeper becomes a "+N more" chip
 
@@ -9,7 +10,7 @@ function tint(color, alpha) {
 }
 
 function ModuleCard({ node, level, selected, onSelect }) {
-    const { total, done, pct } = statsOf(node);
+    const { total, done, overdue, pct } = statsOf(node);
     const kids = node.children ?? [];
     const hidden = level >= MAX_LEVELS ? kids.reduce((n, c) => n + countNodes(c), 0) : 0;
     const isSelected = selected === node._id;
@@ -27,7 +28,7 @@ function ModuleCard({ node, level, selected, onSelect }) {
                 type="button"
                 onClick={() => onSelect(node._id)}
                 aria-pressed={isSelected}
-                aria-label={`${node.name}, ${total} task${total !== 1 ? "s" : ""}, ${done} done`}
+                aria-label={`${node.name}, ${total} task${total !== 1 ? "s" : ""}, ${done} done${overdue ? `, ${overdue} overdue` : ""}`}
                 className="w-full text-left"
             >
                 <span className="flex items-center gap-2">
@@ -40,6 +41,11 @@ function ModuleCard({ node, level, selected, onSelect }) {
                         {done}/{total} done
                     </span>
                 </span>
+                {overdue > 0 && (
+                    <span className="mt-1 flex">
+                        <OverdueBadge count={overdue} />
+                    </span>
+                )}
                 <span className="mt-1.5 block h-1 rounded-full bg-border overflow-hidden">
                     <span
                         className="block h-full rounded-full bg-primary"

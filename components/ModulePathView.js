@@ -2,6 +2,7 @@
 
 import { ArrowUp, ChevronRight } from "lucide-react";
 import { findNode, pathTo, statsOf } from "@/lib/moduleTree";
+import OverdueBadge from "@/components/OverdueBadge";
 
 // Path view: shows the children of the selected module (or the top-level modules when
 // nothing is selected) as cards. Clicking a card goes one level deeper.
@@ -40,7 +41,7 @@ export default function ModulePathView({ tree, selected, onSelect, isAdmin }) {
             ) : (
                 <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 xl:grid-cols-3">
                     {items.map((m) => {
-                        const { total, done, pct } = statsOf(m);
+                        const { total, done, overdue, pct } = statsOf(m);
                         const subs = (m.children ?? []).length;
                         return (
                             <button
@@ -70,8 +71,9 @@ export default function ModulePathView({ tree, selected, onSelect, isAdmin }) {
                                         style={{ width: `${pct}%`, background: m.color || undefined }}
                                     />
                                 </div>
-                                <p className="mt-1.5 text-[11px] text-text-muted">
+                                <p className="mt-1.5 flex items-center gap-2 text-[11px] text-text-muted">
                                     {subs ? `${subs} submodule${subs !== 1 ? "s" : ""}` : "No submodules"}
+                                    <OverdueBadge count={overdue} className="ml-auto" />
                                 </p>
                             </button>
                         );
