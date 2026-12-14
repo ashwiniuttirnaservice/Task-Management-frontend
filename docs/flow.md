@@ -165,6 +165,8 @@ API enforces the same roles independently:
   │       (API includes all descendant submodules; employees get only their own)
   ├─ view switcher / module click → router.push (view change also writes taskpilot_module_view)
   ├─ ≥ 1024px: Tree column or Modules panel      < 1024px: "Modules" button → bottom sheet
+  ├─ tree nodes carry taskCount / doneCount / overdueCount (rolled up by the API); Path, Cards and Diagram
+  │       nodes show an OverdueBadge when overdueCount > 0 (same rule as the Overdue chip)
   ├─ summary chips + Assignee select filter the loaded tasks (local state, reset on module change)
   └─ task/status modal closes → invalidate ["tasks"] and ["modules"] so counts update everywhere
 ```
