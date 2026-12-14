@@ -53,7 +53,7 @@ Layout, top to bottom:
 
 1. **Header** — back link, project name, status, key, *Add task here* (admin; prefilled with project + selected module; short label "Add task" on phones).
 2. **Context bar** (sticky under the 65px Topbar, `top-[65px]`) — breadcrumb `Project › Module › Submodule` (middle crumbs collapse to "…" below 768px; project crumb is plain text when nothing is selected) and the view switcher (segmented control from 640px, a "Module view" select below).
-3. **Module view** — ≥ 1024px: Tree is a left column; Path / Cards / Diagram sit in a bounded *Modules* panel (Hide modules / Show modules). < 1024px: a **Modules** button opens the view in a bottom sheet; choosing a module closes it.
+3. **Module view** — ≥ 1024px: Tree is a left column; Path / Cards / Diagram sit in a bounded *Modules* panel (Hide modules / Show modules). < 1024px: a **Modules** button opens the view in a bottom sheet; choosing a module closes it. Path, Cards and Diagram nodes show a red "N overdue" badge when a module (including its submodules) has overdue tasks.
 4. **Task pane** — title row (Assignee filter for admins, Cards | List toggle, pagination), summary strip (Total / Pending / In progress / Completed / Overdue chips that double as status filters + progress bar), then task cards or compact rows.
 
 Views are display-only (select/navigate); editing (add, rename, move, archive, delete) is in the Tree's "⋯" menu, admin only.

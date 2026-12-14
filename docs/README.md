@@ -39,7 +39,7 @@ client-nextjs/
 │   ├── api.js                 # Axios client (browser)
 │   ├── schemas.js             # Zod validation schemas
 │   ├── helpers.js             # Date, initials, etc.
-│   ├── moduleTree.js          # Pure tree helpers (pathTo, statsOf, flattenTree, normalizeView …)
+│   ├── moduleTree.js          # Pure tree helpers (pathTo, statsOf → {total, done, overdue, pct}, flattenTree, normalizeView …)
 │   ├── taskSummary.js         # summarizeTasks + status/assignee filter helpers (module page)
 │   ├── taskTheme.js           # Task bucket/status colours, isTaskOverdue
 │   ├── useStoredState.js      # SSR-safe localStorage hook
